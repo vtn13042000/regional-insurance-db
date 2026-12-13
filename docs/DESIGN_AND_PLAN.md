@@ -1,18 +1,167 @@
-# CS5104 Topic 5 — Final Design and Implementation Plan
+# Regional Insurance Database — Design and Implementation Plan
 
-Regional insurance database on three PostgreSQL 18 stations, deployed on k ≥ 2 machines.
+CS5104 Advanced Database Systems · final group project · Topic 5 (Bảo hiểm ba văn phòng vùng)
 
-Sources: the instructor brief (`material/CS5104_De_Bai_Project_De_5.md`), the design proposal
-(`CS5104_Topic_5_Design_Brief.md`) and the implementation handoff
-(`CS5104_Topic_5_Implementation_Plan.md`). This document fixes the open choices in those two
-proposals and adds the config-driven build for k machines. Where it differs from the proposals,
-section 9 lists the change and the reason.
+Vietnamese version: [DESIGN_AND_PLAN.vi.md](DESIGN_AND_PLAN.vi.md)
 
-Status: plan only. Nothing here has been run on two machines and no measurement exists yet.
+## About this document
+
+**Objective.** Take a centralized insurance schema and distribute it over **three PostgreSQL 18
+stations** (`north`, `central`, `south`) running on **at least two machines on a LAN**. The
+system must answer five fixed queries with the same results as a centralized reference database,
+accept new data through an entry UI, show its state on a live dashboard, and be measured with and
+without a 30 ms network delay. One config file describes the machines, and one script builds the
+whole system from it for any number of machines k ≥ 2.
+
+**What this document is.** The single description of what we build and why: the requirements we
+must meet (section 0), the distributed design (section 1), how it is deployed and operated
+(sections 2–7), and the order in which it is implemented and tested (section 8). It can be read
+without any other file. "The brief" always means the course requirements summarized in section 0.
+
+**How to read it.**
+
+| If you want to… | Read |
+|---|---|
+| Understand the assignment and what is graded | Section 0 |
+| Defend the distribution design in the oral exam | Section 1, then section 9 |
+| Deploy on your own machines | Sections 2 and 7 (and `README.md` for the commands) |
+| Know what the checks and measurements prove | Sections 4 and 6 |
+| See what is built, in what order, and how each step is accepted | Section 8 |
+| See what is still unproven | Section 10 |
+
+**Terms.** A *station* is one PostgreSQL instance holding one region's data. A *machine* is a
+physical host; a machine can run several stations. The *coordinator* is the `central` station,
+which also answers global queries through `postgres_fdw`. The *reference* is a separate,
+unfragmented copy of the data used only to verify results. A *fragment* is the part of a table
+stored on one station. The *control device* is wherever `build.sh` is run.
+
+**Status.** Updated when a phase passes its independent quality check.
+
+| Phase (section 8) | State |
+|---|---|
+| 0 — Config, build, transport | Done. Verified on two real machines (k = 2) |
+| 1 — Schema, load, check | In progress |
+| 2 — Queries, delay, bench | Not started |
+| 3 — Entry UI, dashboard | Not started |
+| 4 — Defense readiness | Not started |
+
+A real three-machine run (k = 3) has not been done; only the config resolution for it is tested.
 
 ---
 
-## 1. Design decisions (final)
+## 0. The assignment
+
+### 0.1 Scenario and data
+
+An insurer operates in three regions, each with its own offices. A policy is kept at the regional office that issued
+it. A policyholder may file a claim at an office in another region; about 5–10% of claims are
+filed that way.
+
+| Region / station | Share of policyholders |
+|---|---:|
+| `north` | 40% |
+| `central` (the coordinator) | 17% |
+| `south` | 43% |
+
+Data comes only from the instructor's generator, `datagen/de05_insurance/generate.py`, with the
+fixed seed **846051**. The file must not be modified. Size `mini` is a few dozen rows for
+inspection. Size `lab` is used for measurement: 20,000 policyholders, 40,000 policies, 60,000
+claims, 30 offices, 25 plans. The generator writes one CSV per table and a `summary.json` with
+row counts per table, per region, cross-region, and per claim type.
+
+### 0.2 Centralized schema
+
+Tables and columns may not be added, removed or renamed. Indexes, `CHECK` constraints and views
+may be added.
+
+| Table | Columns | Keys |
+|---|---|---|
+| `plan` | `plan_code text`, `name text`, `line text` (motor, health, property) | PK `plan_code` |
+| `office` | `office_id integer`, `name text`, `region text` | PK `office_id` |
+| `policyholder` | `holder_id integer`, `full_name text`, `birth_year smallint`, `home_region text` | PK `holder_id` |
+| `policy` | `policy_id integer`, `holder_id integer`, `plan_code text`, `start_date date`, `end_date date`, `premium numeric` | PK `policy_id`; FK `holder_id → policyholder`, `plan_code → plan` |
+| `claim` | `claim_id integer`, `policy_id integer`, `office_id integer`, `claim_date date`, `claim_type text` (motor, health, property), `amount numeric`, `status text` (pending, approved, rejected), `detail jsonb` | PK `claim_id`; FK `policy_id → policy`, `office_id → office` |
+| `claim_motor` | `claim_id integer`, `plate text`, `damage_level text` (light, medium, heavy), `garage text` | PK `claim_id`; FK `claim_id → claim` |
+| `claim_motor_part` | `claim_id integer`, `part text` | PK `(claim_id, part)`; FK `claim_id → claim_motor` |
+| `claim_health` | `claim_id integer`, `hospital text`, `days_inpatient smallint` | PK `claim_id`; FK `claim_id → claim` |
+| `claim_health_item` | `claim_id integer`, `code text`, `cost numeric` | PK `(claim_id, code)`; FK `claim_id → claim_health` |
+| `claim_property` | `claim_id integer`, `damaged_area_m2 numeric`, `cause text`, `photos_count smallint` | PK `claim_id`; FK `claim_id → claim` |
+
+`claim.detail` holds the same information as the claim's relational detail rows. Its shape
+depends on `claim_type`:
+
+| Type | JSON | Relational equivalent |
+|---|---|---|
+| `motor` | `plate`, `damage_level`, `garage`: strings. `parts`: array of strings | `claim_motor`; one `claim_motor_part` row per element of `parts` |
+| `health` | `hospital`: string. `days_inpatient`: number. `items`: array of `{code: string, cost: number}` | `claim_health`; one `claim_health_item` row per element of `items` |
+| `property` | `damaged_area_m2`, `photos_count`: numbers. `cause`: string | `claim_property` |
+
+### 0.3 The five queries
+
+| | Query |
+|---|---|
+| Q1 | Total premium per plan for northern policyholders, year 2025 |
+| Q2 | Claim ratio per region, year 2025, across all three stations: approved `amount` divided by total premium |
+| Q3 | Claims filed at one southern office in one month, including policyholders from other regions |
+| Q4 | Health claims with `days_inpatient ≥ 5` and total item cost > 20 million VND, from the `jsonb` column |
+| Q5 | The same as Q4, from `claim_health` and `claim_health_item` |
+
+### 0.4 Hard constraints
+
+1. Each station keeps its own region's data. Data may not be collected on one station.
+2. Every fragmented table must be complete, reconstructible and disjoint.
+3. Q1 runs entirely on one station; its `EXPLAIN` has no `Foreign Scan`.
+4. The coordinator answers Q1–Q5 with results identical to the centralized reference.
+5. Every primary and foreign key is either enforced or checkable by a query.
+6. The schema is not changed (see 0.2).
+
+Deployment: machine A runs the coordinator, the entry UI and the dashboard; machine B runs at
+least one station. A `deploy.toml` records station → machine, address and port. PostgreSQL ports
+are published on the LAN, cross-station queries use `postgres_fdw`, and the coordinator has a view
+`all_<table>` for every fragmented table. Required make targets: `up MACHINE=A|B`, `data`, `load`,
+`link`, `check`, `bench`, `delay-on`, `delay-off`, `entry`, `dash`, `all`, `down`.
+
+Entry UI: add a main object and a dependent row, including a cross-region one; show the right
+fields for the chosen `jsonb` type; write directly to the correct station, `jsonb` and relational
+rows in one transaction; say which station and machine was written; on an unreachable station
+report an error and never write elsewhere; offer "add N random rows".
+
+Dashboard: one tile per station with machine, address, green/red state and per-table row counts,
+read directly from each station (not through `postgres_fdw`); a summary against the reference; an
+event log (new rows, connection lost, connection restored); refresh within 2 seconds.
+
+### 0.5 What must be demonstrated and explained
+
+| Demo | Action | Must show |
+|---|---|---|
+| D1 | `make all` on ≥ 2 machines | 3 stations running, fragment counts as expected, 3 green tiles |
+| D2 | `make check` | The three fragmentation rules hold; PKs and FKs hold system-wide |
+| D3 | Q1, Q2 | Same results as the reference; Q1 has no `Foreign Scan` |
+| D4 | Q3 | Correct result; which stations it touches and why |
+| D5 | Q4, Q5 | `jsonb` and relational versions agree |
+| D6 | Delay on/off, rerun Q1–Q3 | Q1 almost unchanged; Q2, Q3 slower; explain the increase |
+| D7 | Insert one row on machine B's station, one cross-region row, 100 random rows | Correct tile changes within 2 s; Q3 sees the new row; D2 still passes |
+| D8 | Stop a station on machine B, then start it | Tile red then green; entry reports an error while it is down; Q1 still runs; Q2 fails, then works again |
+
+| Figure | To explain |
+|---|---|
+| N1 | Rows per fragment: why those proportions, and that totals match the reference |
+| N2 | Stations touched per query, from `EXPLAIN (VERBOSE)`: the `Foreign Scan` nodes and which conditions are pushed down |
+| N3 | Q1–Q3 times with and without 30 ms delay, explained by round trips and remote stations, same-machine versus other-machine |
+| N4 | Share of cross-region rows; why they force Q3 over the network; a prediction for 30% |
+| N5 | Size of `jsonb` versus the relational form, with and without a GIN index |
+
+Measurement method: each query 5 times, discard the first, take the median. Save
+`results/results.csv` and the `EXPLAIN` output of Q1–Q5.
+
+Deliverables: a report (PDF, A4, at most 10 pages), the GitHub repository tagged `final` with a
+`README.md` that shows how to rebuild the system and discloses AI assistance, slides, and a live
+25-minute defense (12 minutes of demo D1–D8). Grading: design 1.5, working system 3.5, figures
+and report 2.5, oral 2.5. Running on one machine only caps the system score at half.
+
+---
+
+## 1. Distributed design
 
 ### 1.1 Fragmentation and allocation
 
@@ -391,24 +540,33 @@ Gate:
 
 ---
 
-## 9. Changes from the two proposals
+## 9. Decision record
 
-| Proposal said | Final plan | Reason |
+The choices below go beyond what the brief dictates. Each is a likely oral-exam question.
+
+| Decision | Alternative considered | Why this one |
 |---|---|---|
-| Machine A = central + north, B = south, fixed | Placement derived from k machines in `deploy.toml` | Requested: one build script for k = 2 and k = 3 |
-| `make all` orchestrates both hosts | `make all` = `build.sh <config>` | One code path for the brief's target and the build script |
-| Delay "on the demo database link" or a proxy | `tc netem` in the central container, filtered by remote machine address | Needs no host privileges, cannot affect SSH, and gives the same-machine contrast for N3 |
-| Updated reference built from accepted demo rows | Entry UI replays each committed write into the reference | Keeps exact multiset comparison valid after D7 without a manual step |
-| Python app on the host | All project Python in a container | The generator needs Python ≥ 3.11 and the server has 3.10 |
-| Not specified | Foreign `policyholder` tables carry a declared region `CHECK` | Lets the planner prune fragments, which makes N2 clearer |
+| A claim is stored with its policy; `office_id` only records where it was filed | Store the claim at the filing office | Every FK stays on one station and the claim, `jsonb` and detail rows are written in one local transaction. The cost is that an office report (Q3) must read all stations, which the brief expects anyway. Filing-office storage would leave 5–10% of claims pointing at a policy on another station. |
+| `plan` and `office` are copied to every station | Keep them only on the coordinator | They are small and static, and copies make the two catalog FKs local. Global queries read one copy and never union the copies. |
+| Placement is derived from the k machines listed in `deploy.toml` | A fixed two-machine layout | The same build works for k = 2 and k = 3 without code changes. |
+| SSH target, key file and port are config values | Rely on the operator's SSH aliases | A fresh clone on any device works once the config is written. |
+| `make all` is `build.sh <config>` | Separate orchestration for the make target | One code path, so what is rehearsed is what is demonstrated. |
+| Every database connection uses the LAN address and published port, even on the same machine | Container names or loopback for co-located stations | Placement can change without changing connection code, and a LAN problem cannot hide. |
+| The delay is `tc netem` inside the coordinator's container, filtered by remote machine address | Delay on the host interface, or a proxy | Needs no host privileges, cannot affect SSH or the dashboard, and leaves same-machine stations undelayed, which is the contrast N3 asks for. |
+| The entry UI replays each committed write into the reference | Rebuild the reference after the demo | The exact full-row comparison in `make check` stays valid after D7 with no manual step. |
+| All project Python runs in a container | Python on the host | The generator needs Python ≥ 3.11; hosts only need Docker, make, bash, ssh and any Python 3. |
+| Foreign `policyholder` tables carry a declared region `CHECK` | No constraint on foreign tables | The planner can skip fragments that cannot match a region filter, which makes N2 easier to show. |
+| "Year 2025" means policy `start_date` and claim `claim_date` in 2025 | Policy active at any time in 2025 | The brief does not define it. One simple rule, applied identically to the reference and the distributed queries, and labelled as our convention. |
 
 ---
 
 ## 10. Open items
 
-- **Real machines.** Which hosts are used for k = 2 and k = 3, and SSH key access between the
-  control device and each of them. The LAN gate in Phase 0 stays open until tested there.
+- **Three machines.** k = 3 is tested at config level only. A real run needs a third host.
 - **Year convention for Q1/Q2.** Section 1.5 is our choice. Confirm with the instructor if possible.
+- **A new control device.** The first SSH connection to each machine must be made once by hand
+  to accept its host key. Preflight reports this case.
 - **macOS or Windows laptops.** The plan assumes Linux hosts with Docker. Docker Desktop should
   work for the stations, but the netem delay inside its VM needs a test before relying on it.
+- **bash 3.2** (the macOS default) is targeted by the host scripts but has not been run.
 - **Firewall and Wi-Fi client isolation** on the defense network, and the hotspot fallback.
