@@ -1,0 +1,6 @@
+[machines.A]
+host = "192.168.10.234"
+ssh = "local"
+[machines.B]
+host = "192.168.10.235"
+ssh = "-oProxyCommand=x"

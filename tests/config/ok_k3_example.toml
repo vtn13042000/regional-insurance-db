@@ -1,0 +1,22 @@
+# k = 3: one station per machine. Use with:  ./build.sh config/deploy.k3.example.toml
+# Machine keys: host, ssh ("user@address" or "local"), identity_file (optional key on the
+# device running build.sh), ssh_port (optional), dir. See deploy.toml for details.
+[project]
+size = "lab"
+
+[machines.A]            # central + reference + entry UI + dashboard
+host = "192.168.1.10"
+ssh  = "local"
+
+[machines.B]            # north
+host          = "192.168.1.11"
+ssh           = "user@192.168.1.11"
+identity_file = "~/.ssh/id_ed25519"
+dir           = "~/regional-insurance-db"
+
+[machines.C]            # south
+host          = "192.168.1.12"
+ssh           = "user@192.168.1.12"
+identity_file = "~/.ssh/id_ed25519"
+ssh_port      = 22
+dir           = "~/regional-insurance-db"

@@ -1,0 +1,4 @@
+[machines.A]
+host = "localhost"
+[machines.B]
+host = "192.168.10.235"

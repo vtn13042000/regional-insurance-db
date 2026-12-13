@@ -1,0 +1,94 @@
+# One compose file for every machine. scripts/ridb.sh starts only the services that
+# deploy.toml places on the machine, with ports taken from .deploy/<machine>.env.
+#
+# Every service has its OWN bridge network, and services never talk over container names:
+# all connections go to <machine LAN address>:<published port>. With one network per
+# service, a container reaching a station on the same machine is DNAT-ed by Docker like an
+# outside client. On a shared network the same packet would instead go to docker-proxy
+# through the host INPUT chain, which a host firewall (ufw on machine A, policy DROP)
+# silently drops. A container still cannot reach its OWN published port this way.
+x-station: &station
+  build:
+    context: docker
+    dockerfile: station.Dockerfile
+  image: ridb-station:18
+  restart: unless-stopped
+  cap_add: [NET_ADMIN]            # tc netem for `make delay-on` (used on central only)
+  environment:
+    POSTGRES_PASSWORD: ${PGPASSWORD}
+    POSTGRES_DB: insurance
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d insurance"]
+    interval: 2s
+    timeout: 3s
+    retries: 60
+
+x-tools: &tools
+  build:
+    context: docker
+    dockerfile: tools.Dockerfile
+  image: ridb-tools:1
+  user: "${RIDB_UID:-1000}:${RIDB_GID:-1000}"
+  working_dir: /work
+  volumes: [".:/work"]
+  networks: [apps]
+  environment:
+    PGPASSWORD: ${PGPASSWORD}
+    DEPLOY: ${DEPLOY_FILE:-deploy.toml}
+    RIDB_MACHINE: ${RIDB_MACHINE:-}
+    PYTHONUNBUFFERED: "1"
+    PYTHONDONTWRITEBYTECODE: "1"
+    HOME: /tmp
+    Q3_OFFICE: ${Q3_OFFICE:-}
+    Q3_MONTH: ${Q3_MONTH:-}
+
+services:
+  central:
+    <<: *station
+    ports: ["${CENTRAL_PORT:-5433}:5432"]
+    volumes: ["central-data:/var/lib/postgresql"]
+    networks: [central]
+  north:
+    <<: *station
+    ports: ["${NORTH_PORT:-5434}:5432"]
+    volumes: ["north-data:/var/lib/postgresql"]
+    networks: [north]
+  south:
+    <<: *station
+    ports: ["${SOUTH_PORT:-5435}:5432"]
+    volumes: ["south-data:/var/lib/postgresql"]
+    networks: [south]
+  reference:
+    <<: *station
+    ports: ["${REFERENCE_PORT:-5436}:5432"]
+    volumes: ["reference-data:/var/lib/postgresql"]
+    networks: [reference]
+
+  tools:
+    <<: *tools
+    profiles: ["tools"]
+  entry:
+    <<: *tools
+    profiles: ["apps"]
+    restart: unless-stopped
+    command: ["python", "-m", "ridb.entry_app"]
+    ports: ["${ENTRY_PORT:-8001}:8001"]
+  dash:
+    <<: *tools
+    profiles: ["apps"]
+    restart: unless-stopped
+    command: ["python", "-m", "ridb.dash_app"]
+    ports: ["${DASH_PORT:-8002}:8002"]
+
+networks:
+  central:
+  north:
+  south:
+  reference:
+  apps:
+
+volumes:
+  central-data:
+  north-data:
+  south-data:
+  reference-data:

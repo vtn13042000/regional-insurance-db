@@ -1,0 +1,10 @@
+[machines.A]
+host = "10.0.0.1"
+[machines.B]
+host = "10.0.0.2"
+[machines.C]
+host = "10.0.0.3"
+[machines.D]
+host = "10.0.0.4"
+[machines.E]
+host = "10.0.0.5"

@@ -1,0 +1,39 @@
+# k = 2 example (same as the default deploy.toml).
+# Every command reads this file:  ./build.sh deploy.toml   or   make all
+#
+# List k >= 2 machines. Per machine:
+#   host          LAN address that the device running build.sh and the other machines use
+#                 to reach it - never localhost
+#   ssh           how build.sh logs in: "user@address", or "local" for the machine you run
+#                 build.sh on. Do not use ~/.ssh/config aliases: the config must work as is
+#                 on any device.
+#   identity_file optional private key ON THE DEVICE RUNNING build.sh (~ allowed); used with
+#                 IdentitiesOnly=yes. Without it ssh uses your default keys / agent.
+#   ssh_port      optional, default 22
+#   dir           checkout path on that machine (default ~/regional-insurance-db)
+#
+# Placement by number of machines (override in [placement] if needed):
+#   k = 2: 1st = central + north + reference + UIs, 2nd = south
+#   k = 3: 1st = central + reference + UIs, 2nd = north, 3rd = south
+
+[project]
+size = "lab"            # mini | lab
+delay_ms = 30           # make delay-on
+fdw_fetch_size = 1000   # rows per FDW round trip
+
+[machines.A]
+host          = "192.168.10.234"
+ssh           = "local"
+dir           = "~/regional-insurance-db"
+
+[machines.B]
+host          = "192.168.10.235"
+ssh           = "user@192.168.10.235"
+identity_file = "~/.ssh/id_ed25519"   # optional
+# ssh_port    = 22
+dir           = "~/regional-insurance-db"
+
+# [placement]           # optional: central / north / south / reference = "<machine>"
+# south = "B"
+# [ports]               # optional: central north south reference entry dash
+# central = 5433

@@ -1,0 +1,5 @@
+[machines.A]
+host = "192.168.10.234"
+hots = "x"
+[machines.B]
+host = "192.168.10.235"

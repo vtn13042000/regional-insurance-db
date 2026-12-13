@@ -1,0 +1,9 @@
+# identity files that exist only on some device: loading must still succeed
+[machines.A]
+host = "192.168.10.234"
+ssh = "student02@192.168.10.234"
+identity_file = "~/.ssh/ridb-no-such-key"
+[machines.B]
+host = "192.168.10.235"
+ssh = "asus@192.168.10.235"
+identity_file = "~/.ssh/ridb-no-such-key"
