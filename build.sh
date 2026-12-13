@@ -9,9 +9,14 @@
 #   4. `make up MACHINE=<m>` on each machine, waiting for a real SELECT 1 on every station;
 #      then a transport check: SELECT 1 from central to every station, and the FDW probe
 #   5. on central's machine: make data load link check   (only the targets implemented so far)
+#      Rerun: if `make loaded` says a complete load of the requested size is already in place
+#      (same load stamp on the reference and the 3 stations), data and load are skipped and the
+#      data is kept; link and check still run. A missing, partial or mixed load, or another
+#      size, loads as usual. `make load` by hand always reloads from empty.
 #   6. make entry dash, print URLs and the station map    (only if implemented)
 #
-# Data is kept across runs. --reset deletes every station's volume first (asks nothing).
+# Data is kept across runs. --reset deletes every station's volume first (asks nothing),
+# so the data is generated and loaded again.
 # bash >= 3.2.
 set -eu
 
@@ -90,7 +95,22 @@ run_target() {
 }
 
 step "5/6 data, load, link, check"
-for t in data load link check; do run_target "$t"; done
+# keep a complete load of the requested size (TEAM.md "rerun behaviour"); `make loaded`
+# prints one line on stdout ("loaded: ..." or "not loaded: <reason>") and exits 0/1
+LOADED=""
+if [ "$RESET" = 0 ] && make -s --no-print-directory implemented T=loaded 2>/dev/null; then
+  if LOADED=$($RIDB on-central make --no-print-directory loaded ${SIZE:+SIZE=$SIZE} 2>/dev/null); then
+    echo "--- make data, make load: SKIPPED, data kept (${LOADED#loaded: }). Force a reload with" \
+         "'make load SIZE=${SIZE:-$(cfg get size)}' or './build.sh <config> --reset'."
+    for t in link check; do run_target "$t"; done
+  else
+    echo "--- ${LOADED:-not loaded: make loaded failed}: loading"
+    LOADED=""
+  fi
+fi
+if [ -z "$LOADED" ]; then
+  for t in data load link check; do run_target "$t"; done
+fi
 
 step "6/6 entry UI and dashboard"
 for t in entry dash; do run_target "$t"; done

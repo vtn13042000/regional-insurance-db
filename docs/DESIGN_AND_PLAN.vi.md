@@ -40,8 +40,8 @@ trên một station. *Control device* là nơi chạy `build.sh`.
 | Phase (mục 8) | Trạng thái |
 |---|---|
 | 0 — Config, build, transport | Xong. Đã verify trên hai machine thật (k = 2) |
-| 1 — Schema, load, check | Đang thực hiện |
-| 2 — Query, delay, bench | Chưa bắt đầu |
+| 1 — Schema, load, check | Xong. Đã verify trên hai machine thật (k = 2), mini và lab |
+| 2 — Query, delay, bench | Đang thực hiện |
 | 3 — Entry UI, dashboard | Chưa bắt đầu |
 | 4 — Sẵn sàng bảo vệ | Chưa bắt đầu |
 

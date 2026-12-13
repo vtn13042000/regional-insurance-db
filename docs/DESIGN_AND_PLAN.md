@@ -40,8 +40,8 @@ stored on one station. The *control device* is wherever `build.sh` is run.
 | Phase (section 8) | State |
 |---|---|
 | 0 — Config, build, transport | Done. Verified on two real machines (k = 2) |
-| 1 — Schema, load, check | In progress |
-| 2 — Queries, delay, bench | Not started |
+| 1 — Schema, load, check | Done. Verified on two real machines (k = 2), mini and lab |
+| 2 — Queries, delay, bench | In progress |
 | 3 — Entry UI, dashboard | Not started |
 | 4 — Defense readiness | Not started |
 
