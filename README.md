@@ -22,7 +22,7 @@ a live dashboard run next to the coordinator. The design and its reasoning are i
 | 0 | Config resolver, Docker images, `build.sh` (start-up part), `make up/down/stop/start`, SSH transport, FDW probe | **Done.** Verified on two real machines (k = 2) by an independent QC run |
 | 1 | Schema, `make data`, `make load`, `make link`, `make check` | Done, verified at k = 2. Sections below still label it "planned" until the final README update |
 | 2 | Queries Q1–Q5, `make delay-on/off`, `make bench` | Done, verified at k = 2. Sections below still label it "planned" until the final README update |
-| 3 | Entry UI (`make entry`), dashboard (`make dash`) | Planned |
+| 3 | Entry UI (`make entry`), dashboard (`make dash`) | Done, verified at k = 2. Sections below still label it "planned" until the final README update |
 | 4 | Clean-machine rebuild, runbook, report, tag `final` | Planned |
 
 In this README, **available** means the command exists in the committed code and was run on the
