@@ -3,7 +3,7 @@
 -- Q1  Total premium per plan for northern policyholders, year 2025.
 -- Convention (plan 1.5): a policy belongs to 2025 when start_date is in [2025-01-01, 2026-01-01).
 -- One template, rendered by ridb/queries.py: {table} becomes the plain table on the reference and
--- on north (the real Q1, no Foreign Scan), and all_<table> on the coordinator (comparison only).
+-- on north (the real Q1: local tables only), and all_<table> on the coordinator (comparison only).
 -- plan is replicated, so it is always read from the local copy.
 SELECT p.plan_code,
        pl.name         AS plan_name,
@@ -19,47 +19,47 @@ WHERE h.home_region = 'north'
 GROUP BY p.plan_code, pl.name, pl.line
 ORDER BY p.plan_code;
 
-Sort  (cost=786.27..787.83 rows=625 width=78) (actual time=10.721..10.724 rows=25.00 loops=1)
+Sort  (cost=786.27..787.83 rows=625 width=78) (actual time=19.961..19.966 rows=25.00 loops=1)
   Output: p.plan_code, pl.name, pl.line, (count(*)), (sum(p.premium))
   Sort Key: p.plan_code
   Sort Method: quicksort  Memory: 26kB
   Buffers: shared hit=183
-  ->  HashAggregate  (cost=749.43..757.24 rows=625 width=78) (actual time=10.671..10.686 rows=25.00 loops=1)
+  ->  HashAggregate  (cost=749.43..757.24 rows=625 width=78) (actual time=19.906..19.922 rows=25.00 loops=1)
         Output: p.plan_code, pl.name, pl.line, count(*), sum(p.premium)
         Group Key: p.plan_code, pl.name, pl.line
         Batches: 1  Memory Usage: 49kB
         Buffers: shared hit=183
-        ->  Hash Join  (cost=263.91..661.25 rows=7054 width=43) (actual time=1.517..7.260 rows=7071.00 loops=1)
+        ->  Hash Join  (cost=263.91..661.25 rows=7054 width=43) (actual time=4.897..14.335 rows=7071.00 loops=1)
               Output: p.plan_code, pl.name, pl.line, p.premium
               Inner Unique: true
               Hash Cond: (p.plan_code = pl.plan_code)
               Buffers: shared hit=183
-              ->  Hash Join  (cost=262.35..638.04 rows=7054 width=10) (actual time=1.503..5.351 rows=7071.00 loops=1)
+              ->  Hash Join  (cost=262.35..638.04 rows=7054 width=10) (actual time=4.860..11.171 rows=7071.00 loops=1)
                     Output: p.plan_code, p.premium
                     Inner Unique: true
                     Hash Cond: (p.holder_id = h.holder_id)
                     Buffers: shared hit=182
-                    ->  Seq Scan on public.policy p  (cost=0.00..357.16 rows=7054 width=14) (actual time=0.003..1.893 rows=7071.00 loops=1)
+                    ->  Seq Scan on public.policy p  (cost=0.00..357.16 rows=7054 width=14) (actual time=0.009..3.156 rows=7071.00 loops=1)
                           Output: p.policy_id, p.holder_id, p.plan_code, p.start_date, p.end_date, p.premium
                           Filter: ((p.start_date >= '2025-01-01'::date) AND (p.start_date < '2026-01-01'::date))
                           Rows Removed by Filter: 8873
                           Buffers: shared hit=118
-                    ->  Hash  (cost=163.18..163.18 rows=7934 width=4) (actual time=1.495..1.496 rows=7934.00 loops=1)
+                    ->  Hash  (cost=163.18..163.18 rows=7934 width=4) (actual time=4.842..4.842 rows=7934.00 loops=1)
                           Output: h.holder_id
                           Buckets: 8192  Batches: 1  Memory Usage: 343kB
                           Buffers: shared hit=64
-                          ->  Seq Scan on public.policyholder h  (cost=0.00..163.18 rows=7934 width=4) (actual time=0.003..0.751 rows=7934.00 loops=1)
+                          ->  Seq Scan on public.policyholder h  (cost=0.00..163.18 rows=7934 width=4) (actual time=0.008..2.440 rows=7934.00 loops=1)
                                 Output: h.holder_id
                                 Filter: (h.home_region = 'north'::text)
                                 Buffers: shared hit=64
-              ->  Hash  (cost=1.25..1.25 rows=25 width=38) (actual time=0.011..0.011 rows=25.00 loops=1)
+              ->  Hash  (cost=1.25..1.25 rows=25 width=38) (actual time=0.031..0.031 rows=25.00 loops=1)
                     Output: pl.name, pl.line, pl.plan_code
                     Buckets: 1024  Batches: 1  Memory Usage: 10kB
                     Buffers: shared hit=1
-                    ->  Seq Scan on public.plan pl  (cost=0.00..1.25 rows=25 width=38) (actual time=0.004..0.006 rows=25.00 loops=1)
+                    ->  Seq Scan on public.plan pl  (cost=0.00..1.25 rows=25 width=38) (actual time=0.010..0.016 rows=25.00 loops=1)
                           Output: pl.name, pl.line, pl.plan_code
                           Buffers: shared hit=1
 Planning:
   Buffers: shared hit=10
-Planning Time: 0.176 ms
-Execution Time: 10.763 ms
+Planning Time: 0.499 ms
+Execution Time: 20.063 ms

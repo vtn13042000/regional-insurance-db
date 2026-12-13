@@ -43,7 +43,7 @@ trên một station. *Control device* là nơi chạy `build.sh`.
 | 1 — Schema, load, check | Xong. Đã verify trên hai machine thật (k = 2), mini và lab |
 | 2 — Query, delay, bench | Xong. Đã verify trên hai machine thật (k = 2) |
 | 3 — Entry UI, dashboard | Xong. Đã verify trên hai machine thật (k = 2) |
-| 4 — Sẵn sàng bảo vệ | Đang thực hiện |
+| 4 — Sẵn sàng bảo vệ | Xong trên hai machine thật (k = 2): `make all` từ volume trống, runbook, các lần rehearsal có bấm giờ, README. Nhóm còn phải làm: report, slide, tag `final` |
 
 Chưa có lần chạy thật nào trên ba machine (k = 3); mới chỉ test phần resolve config cho trường hợp này.
 
@@ -393,9 +393,12 @@ khớp địa chỉ của các machine khác với machine của central. Hệ q
 `schema_central.sql` chứa đúng mười bảng của Hình 5.1 cùng các PK và FK của chúng. Các station áp
 dụng cùng file đó, rồi đến `station_constraints.sql` với vùng đã được thay vào.
 
-`make load` build lại từ trạng thái rỗng mỗi lần: nó drop và tạo lại schema trên từng đích, nên
-lần chạy thứ hai không thể append thêm dòng trùng. Nó in số dòng của các fragment bên cạnh
-`summary.json` và fail khi có bất kỳ sai lệch nào.
+`make load` build lại từ trạng thái rỗng mỗi lần: nó drop và tạo lại mười bảng (`CASCADE`) trên
+từng đích, nên lần chạy thứ hai không thể append thêm dòng trùng. Nó in số dòng của các fragment
+bên cạnh `summary.json` và fail khi có bất kỳ sai lệch nào. Mỗi database được đánh dấu (stamp) bằng
+size và id của lần load. `build.sh` (và do đó `make all`) bỏ qua `make data` và `make load` khi cả
+bốn database đã mang cùng một lần load đầy đủ với size được yêu cầu, nên chạy lại vẫn giữ các dòng
+đã thêm sau đó; `--reset` xoá volume rồi load lại.
 
 ---
 

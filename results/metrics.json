@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-13T16:15:44Z",
+  "generated_at": "2026-12-13T16:58:24Z",
   "dataset": "lab",
-  "load_id": "32068b0ba92a",
+  "load_id": "a65ab0f6332f",
   "deploy": {
     "k": 2,
     "placement": {
@@ -622,20 +622,20 @@
   },
   "N3": {
     "Q1@north": {
-      "median_off_ms": 9.825,
-      "median_on_ms": 5.656,
-      "delta_ms": -4.169,
-      "delta_in_delay_units": -0.1,
+      "median_off_ms": 6.606,
+      "median_on_ms": 6.425,
+      "delta_ms": -0.181,
+      "delta_in_delay_units": 0.0,
       "round_trips_to_delayed_servers_estimate": 0,
       "stations_touched": [
         "north"
       ]
     },
     "Q1@central": {
-      "median_off_ms": 57.716,
-      "median_on_ms": 421.798,
-      "delta_ms": 364.082,
-      "delta_in_delay_units": 12.1,
+      "median_off_ms": 71.666,
+      "median_on_ms": 447.512,
+      "delta_ms": 375.846,
+      "delta_in_delay_units": 12.5,
       "round_trips_to_delayed_servers_estimate": 12,
       "stations_touched": [
         "central",
@@ -644,10 +644,10 @@
       ]
     },
     "Q2@central": {
-      "median_off_ms": 557.596,
-      "median_on_ms": 2655.07,
-      "delta_ms": 2097.474,
-      "delta_in_delay_units": 69.9,
+      "median_off_ms": 581.805,
+      "median_on_ms": 2666.674,
+      "delta_ms": 2084.869,
+      "delta_in_delay_units": 69.5,
       "round_trips_to_delayed_servers_estimate": 69,
       "stations_touched": [
         "central",
@@ -656,10 +656,10 @@
       ]
     },
     "Q3@central": {
-      "median_off_ms": 106.694,
-      "median_on_ms": 1204.827,
-      "delta_ms": 1098.133,
-      "delta_in_delay_units": 36.6,
+      "median_off_ms": 124.532,
+      "median_on_ms": 1203.38,
+      "delta_ms": 1078.848,
+      "delta_in_delay_units": 36.0,
       "round_trips_to_delayed_servers_estimate": 36,
       "stations_touched": [
         "central",
@@ -668,10 +668,10 @@
       ]
     },
     "Q4@central": {
-      "median_off_ms": 129.46,
-      "median_on_ms": 362.546,
-      "delta_ms": 233.086,
-      "delta_in_delay_units": 7.8,
+      "median_off_ms": 144.731,
+      "median_on_ms": 380.868,
+      "delta_ms": 236.137,
+      "delta_in_delay_units": 7.9,
       "round_trips_to_delayed_servers_estimate": 8,
       "stations_touched": [
         "central",
@@ -680,10 +680,10 @@
       ]
     },
     "Q5@central": {
-      "median_off_ms": 123.916,
-      "median_on_ms": 1129.581,
-      "delta_ms": 1005.665,
-      "delta_in_delay_units": 33.5,
+      "median_off_ms": 120.237,
+      "median_on_ms": 1147.387,
+      "delta_ms": 1027.15,
+      "delta_in_delay_units": 34.2,
       "round_trips_to_delayed_servers_estimate": 33,
       "stations_touched": [
         "central",
@@ -692,17 +692,17 @@
       ]
     },
     "probe_north@central": {
-      "median_off_ms": 0.31,
-      "median_on_ms": 0.592,
-      "delta_ms": 0.282,
+      "median_off_ms": 0.764,
+      "median_on_ms": 0.667,
+      "delta_ms": -0.097,
       "delta_in_delay_units": 0.0,
       "round_trips_to_delayed_servers_estimate": 0,
       "note": "START TRANSACTION, DECLARE, FETCH, CLOSE, COMMIT: 5 round trips per FDW query"
     },
     "probe_south@central": {
-      "median_off_ms": 1.592,
-      "median_on_ms": 153.019,
-      "delta_ms": 151.427,
+      "median_off_ms": 2.111,
+      "median_on_ms": 152.986,
+      "delta_ms": 150.875,
       "delta_in_delay_units": 5.0,
       "round_trips_to_delayed_servers_estimate": 5,
       "note": "START TRANSACTION, DECLARE, FETCH, CLOSE, COMMIT: 5 round trips per FDW query"

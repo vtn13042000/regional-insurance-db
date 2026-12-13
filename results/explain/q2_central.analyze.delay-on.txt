@@ -29,148 +29,148 @@ FROM premium pr
 FULL JOIN approved a ON a.region = pr.region
 ORDER BY region;
 
-Sort  (cost=11883234.51..11883235.01 rows=200 width=128) (actual time=2489.820..2489.837 rows=3.00 loops=1)
+Sort  (cost=11883234.51..11883235.01 rows=200 width=128) (actual time=2476.336..2476.350 rows=3.00 loops=1)
   Output: (COALESCE(policyholder.home_region, policyholder_3.home_region)), (COALESCE((sum(claim.amount)), '0'::numeric)), (COALESCE((sum(policy.premium)), '0'::numeric)), (round((COALESCE((sum(claim.amount)), '0'::numeric) / NULLIF((sum(policy.premium)), '0'::numeric)), 6))
   Sort Key: (COALESCE(policyholder.home_region, policyholder_3.home_region))
   Sort Method: quicksort  Memory: 25kB
   Buffers: shared hit=449
-  ->  Hash Full Join  (cost=11883222.33..11883226.86 rows=200 width=128) (actual time=2489.802..2489.826 rows=3.00 loops=1)
+  ->  Hash Full Join  (cost=11883222.33..11883226.86 rows=200 width=128) (actual time=2476.321..2476.340 rows=3.00 loops=1)
         Output: COALESCE(policyholder.home_region, policyholder_3.home_region), COALESCE((sum(claim.amount)), '0'::numeric), COALESCE((sum(policy.premium)), '0'::numeric), round((COALESCE((sum(claim.amount)), '0'::numeric) / NULLIF((sum(policy.premium)), '0'::numeric)), 6)
         Inner Unique: true
         Hash Cond: (policyholder.home_region = policyholder_3.home_region)
         Buffers: shared hit=449
-        ->  HashAggregate  (cost=46617.66..46620.16 rows=200 width=38) (actual time=650.420..650.426 rows=3.00 loops=1)
+        ->  HashAggregate  (cost=46617.66..46620.16 rows=200 width=38) (actual time=669.670..669.676 rows=3.00 loops=1)
               Output: policyholder.home_region, sum(policy.premium)
               Group Key: policyholder.home_region
               Batches: 1  Memory Usage: 40kB
               Buffers: shared hit=88
-              ->  Merge Join  (cost=10666.80..37749.66 rows=1773600 width=11) (actual time=632.971..645.658 rows=17742.00 loops=1)
+              ->  Merge Join  (cost=10666.80..37749.66 rows=1773600 width=11) (actual time=650.835..664.650 rows=17742.00 loops=1)
                     Output: policyholder.home_region, policy.premium
                     Merge Cond: (policyholder.holder_id = policy.holder_id)
                     Buffers: shared hit=88
-                    ->  Merge Append  (cost=5128.21..5557.07 rows=20000 width=10) (actual time=325.821..331.080 rows=19998.00 loops=1)
+                    ->  Merge Append  (cost=5128.21..5557.07 rows=20000 width=10) (actual time=334.546..340.436 rows=19998.00 loops=1)
                           Sort Key: policyholder.holder_id
                           Buffers: shared hit=38
-                          ->  Sort  (cost=2423.36..2443.19 rows=7934 width=10) (actual time=6.697..7.275 rows=7934.00 loops=1)
+                          ->  Sort  (cost=2423.36..2443.19 rows=7934 width=10) (actual time=10.290..10.971 rows=7934.00 loops=1)
                                 Output: policyholder.home_region, policyholder.holder_id
                                 Sort Key: policyholder.holder_id
                                 Sort Method: quicksort  Memory: 440kB
-                                ->  Foreign Scan on north.policyholder  (cost=100.00..1909.48 rows=7934 width=10) (actual time=0.978..5.982 rows=7934.00 loops=1)
+                                ->  Foreign Scan on north.policyholder  (cost=100.00..1909.48 rows=7934 width=10) (actual time=1.281..8.787 rows=7934.00 loops=1)
                                       Output: policyholder.home_region, policyholder.holder_id
                                       Remote SQL: SELECT holder_id, home_region FROM public.policyholder
-                          ->  Index Scan using policyholder_pkey on public.policyholder policyholder_1  (cost=0.28..129.11 rows=3389 width=12) (actual time=0.025..0.957 rows=3389.00 loops=1)
+                          ->  Index Scan using policyholder_pkey on public.policyholder policyholder_1  (cost=0.28..129.11 rows=3389 width=12) (actual time=0.049..1.111 rows=3389.00 loops=1)
                                 Output: policyholder_1.home_region, policyholder_1.holder_id
                                 Index Searches: 1
                                 Buffers: shared hit=38
-                          ->  Sort  (cost=2704.55..2726.24 rows=8677 width=10) (actual time=319.095..319.729 rows=8675.00 loops=1)
+                          ->  Sort  (cost=2704.55..2726.24 rows=8677 width=10) (actual time=324.203..324.888 rows=8675.00 loops=1)
                                 Output: policyholder_2.home_region, policyholder_2.holder_id
                                 Sort Key: policyholder_2.holder_id
                                 Sort Method: quicksort  Memory: 656kB
-                                ->  Foreign Scan on south.policyholder policyholder_2  (cost=100.00..2136.94 rows=8677 width=10) (actual time=63.364..317.396 rows=8677.00 loops=1)
+                                ->  Foreign Scan on south.policyholder policyholder_2  (cost=100.00..2136.94 rows=8677 width=10) (actual time=62.787..321.012 rows=8677.00 loops=1)
                                       Output: policyholder_2.home_region, policyholder_2.holder_id
                                       Remote SQL: SELECT holder_id, home_region FROM public.policyholder
-                    ->  Sort  (cost=5538.59..5582.93 rows=17736 width=9) (actual time=307.094..308.664 rows=17742.00 loops=1)
+                    ->  Sort  (cost=5538.59..5582.93 rows=17736 width=9) (actual time=316.215..317.997 rows=17742.00 loops=1)
                           Output: policy.premium, policy.holder_id
                           Sort Key: policy.holder_id
                           Sort Method: quicksort  Memory: 1323kB
                           Buffers: shared hit=50
-                          ->  Append  (cost=100.00..4286.93 rows=17736 width=9) (actual time=1.509..301.498 rows=17742.00 loops=1)
+                          ->  Append  (cost=100.00..4286.93 rows=17736 width=9) (actual time=2.080..308.144 rows=17742.00 loops=1)
                                 Buffers: shared hit=50
-                                ->  Foreign Scan on north.policy  (cost=100.00..1948.50 rows=7054 width=9) (actual time=1.508..9.391 rows=7071.00 loops=1)
+                                ->  Foreign Scan on north.policy  (cost=100.00..1948.50 rows=7054 width=9) (actual time=2.079..16.487 rows=7071.00 loops=1)
                                       Output: policy.premium, policy.holder_id
                                       Remote SQL: SELECT holder_id, premium FROM public.policy WHERE ((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))
-                                ->  Seq Scan on public.policy policy_1  (cost=0.00..151.75 rows=3011 width=9) (actual time=0.027..0.656 rows=3004.00 loops=1)
+                                ->  Seq Scan on public.policy policy_1  (cost=0.00..151.75 rows=3011 width=9) (actual time=0.031..0.673 rows=3004.00 loops=1)
                                       Output: policy_1.premium, policy_1.holder_id
                                       Filter: ((policy_1.start_date >= '2025-01-01'::date) AND (policy_1.start_date < '2026-01-01'::date))
                                       Rows Removed by Filter: 3779
                                       Buffers: shared hit=50
-                                ->  Foreign Scan on south.policy policy_2  (cost=100.00..2098.01 rows=7671 width=9) (actual time=63.072..289.903 rows=7667.00 loops=1)
+                                ->  Foreign Scan on south.policy policy_2  (cost=100.00..2098.01 rows=7671 width=9) (actual time=63.074..289.484 rows=7667.00 loops=1)
                                       Output: policy_2.premium, policy_2.holder_id
                                       Remote SQL: SELECT holder_id, premium FROM public.policy WHERE ((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))
-        ->  Hash  (cost=11836602.16..11836602.16 rows=200 width=38) (actual time=1839.367..1839.378 rows=3.00 loops=1)
+        ->  Hash  (cost=11836602.16..11836602.16 rows=200 width=38) (actual time=1806.637..1806.646 rows=3.00 loops=1)
               Output: policyholder_3.home_region, (sum(claim.amount))
               Buckets: 1024  Batches: 1  Memory Usage: 9kB
               Buffers: shared hit=361
-              ->  HashAggregate  (cost=11836599.66..11836602.16 rows=200 width=38) (actual time=1839.360..1839.371 rows=3.00 loops=1)
+              ->  HashAggregate  (cost=11836599.66..11836602.16 rows=200 width=38) (actual time=1806.631..1806.640 rows=3.00 loops=1)
                     Output: policyholder_3.home_region, sum(claim.amount)
                     Group Key: policyholder_3.home_region
                     Batches: 1  Memory Usage: 40kB
                     Buffers: shared hit=361
-                    ->  Merge Join  (cost=662060.11..9045499.66 rows=558220000 width=11) (actual time=1818.817..1835.214 rows=28057.00 loops=1)
+                    ->  Merge Join  (cost=662060.11..9045499.66 rows=558220000 width=11) (actual time=1781.676..1801.347 rows=28057.00 loops=1)
                           Output: policyholder_3.home_region, claim.amount
                           Merge Cond: (claim.policy_id = policy_3.policy_id)
                           Buffers: shared hit=361
-                          ->  Sort  (cost=9958.56..10028.34 rows=27911 width=9) (actual time=798.502..801.443 rows=28057.00 loops=1)
+                          ->  Sort  (cost=9958.56..10028.34 rows=27911 width=9) (actual time=787.105..790.344 rows=28057.00 loops=1)
                                 Output: claim.amount, claim.policy_id
                                 Sort Key: claim.policy_id
                                 Sort Method: quicksort  Memory: 1645kB
                                 Buffers: shared hit=273
-                                ->  Append  (cost=100.00..7897.54 rows=27911 width=9) (actual time=312.811..789.096 rows=28057.00 loops=1)
+                                ->  Append  (cost=100.00..7897.54 rows=27911 width=9) (actual time=309.590..779.166 rows=28057.00 loops=1)
                                       Buffers: shared hit=273
-                                      ->  Foreign Scan on north.claim  (cost=100.00..3505.53 rows=11110 width=9) (actual time=312.810..327.335 rows=11156.00 loops=1)
+                                      ->  Foreign Scan on north.claim  (cost=100.00..3505.53 rows=11110 width=9) (actual time=309.589..321.214 rows=11156.00 loops=1)
                                             Output: claim.amount, claim.policy_id
                                             Remote SQL: SELECT policy_id, amount FROM public.claim WHERE ((claim_date >= '2025-01-01')) AND ((claim_date < '2026-01-01')) AND ((status = 'approved'))
-                                      ->  Seq Scan on public.claim claim_1  (cost=0.00..453.44 rows=4773 width=9) (actual time=0.040..1.546 rows=4819.00 loops=1)
+                                      ->  Seq Scan on public.claim claim_1  (cost=0.00..453.44 rows=4773 width=9) (actual time=0.043..1.271 rows=4819.00 loops=1)
                                             Output: claim_1.amount, claim_1.policy_id
                                             Filter: ((claim_1.claim_date >= '2025-01-01'::date) AND (claim_1.claim_date < '2026-01-01'::date) AND (claim_1.status = 'approved'::text))
                                             Rows Removed by Filter: 5492
                                             Buffers: shared hit=273
-                                      ->  Foreign Scan on south.claim claim_2  (cost=100.00..3799.01 rows=12028 width=9) (actual time=63.296..457.360 rows=12082.00 loops=1)
+                                      ->  Foreign Scan on south.claim claim_2  (cost=100.00..3799.01 rows=12028 width=9) (actual time=63.783..454.663 rows=12082.00 loops=1)
                                             Output: claim_2.amount, claim_2.policy_id
                                             Remote SQL: SELECT policy_id, amount FROM public.claim WHERE ((claim_date >= '2025-01-01')) AND ((claim_date < '2026-01-01')) AND ((status = 'approved'))
-                          ->  Materialize  (cost=652101.55..672101.55 rows=4000000 width=10) (actual time=1020.265..1026.655 rows=47987.00 loops=1)
+                          ->  Materialize  (cost=652101.55..672101.55 rows=4000000 width=10) (actual time=994.516..1002.162 rows=47987.00 loops=1)
                                 Output: policy_3.policy_id, policyholder_3.home_region
                                 Storage: Memory  Maximum Storage: 17kB
                                 Buffers: shared hit=88
-                                ->  Sort  (cost=652101.55..662101.55 rows=4000000 width=10) (actual time=1020.261..1022.759 rows=40000.00 loops=1)
+                                ->  Sort  (cost=652101.55..662101.55 rows=4000000 width=10) (actual time=994.511..997.200 rows=40000.00 loops=1)
                                       Output: policy_3.policy_id, policyholder_3.home_region
                                       Sort Key: policy_3.policy_id
                                       Sort Method: quicksort  Memory: 2787kB
                                       Buffers: shared hit=88
-                                      ->  Merge Join  (cost=16267.32..76746.18 rows=4000000 width=10) (actual time=988.777..1010.007 rows=40000.00 loops=1)
+                                      ->  Merge Join  (cost=16267.32..76746.18 rows=4000000 width=10) (actual time=961.090..980.643 rows=40000.00 loops=1)
                                             Output: policy_3.policy_id, policyholder_3.home_region
                                             Merge Cond: (policyholder_3.holder_id = policy_3.holder_id)
                                             Buffers: shared hit=88
-                                            ->  Merge Append  (cost=5128.21..5557.07 rows=20000 width=10) (actual time=330.292..336.717 rows=20000.00 loops=1)
+                                            ->  Merge Append  (cost=5128.21..5557.07 rows=20000 width=10) (actual time=327.286..333.310 rows=20000.00 loops=1)
                                                   Sort Key: policyholder_3.holder_id
                                                   Buffers: shared hit=38
-                                                  ->  Sort  (cost=2423.36..2443.19 rows=7934 width=10) (actual time=8.671..9.521 rows=7934.00 loops=1)
+                                                  ->  Sort  (cost=2423.36..2443.19 rows=7934 width=10) (actual time=9.006..9.714 rows=7934.00 loops=1)
                                                         Output: policyholder_3.home_region, policyholder_3.holder_id
                                                         Sort Key: policyholder_3.holder_id
                                                         Sort Method: quicksort  Memory: 440kB
-                                                        ->  Foreign Scan on north.policyholder policyholder_3  (cost=100.00..1909.48 rows=7934 width=10) (actual time=1.114..7.417 rows=7934.00 loops=1)
+                                                        ->  Foreign Scan on north.policyholder policyholder_3  (cost=100.00..1909.48 rows=7934 width=10) (actual time=1.115..7.646 rows=7934.00 loops=1)
                                                               Output: policyholder_3.home_region, policyholder_3.holder_id
                                                               Remote SQL: SELECT holder_id, home_region FROM public.policyholder
-                                                  ->  Index Scan using policyholder_pkey on public.policyholder policyholder_4  (cost=0.28..129.11 rows=3389 width=12) (actual time=0.035..1.231 rows=3389.00 loops=1)
+                                                  ->  Index Scan using policyholder_pkey on public.policyholder policyholder_4  (cost=0.28..129.11 rows=3389 width=12) (actual time=0.034..1.084 rows=3389.00 loops=1)
                                                         Output: policyholder_4.home_region, policyholder_4.holder_id
                                                         Index Searches: 1
                                                         Buffers: shared hit=38
-                                                  ->  Sort  (cost=2704.55..2726.24 rows=8677 width=10) (actual time=321.580..322.434 rows=8677.00 loops=1)
+                                                  ->  Sort  (cost=2704.55..2726.24 rows=8677 width=10) (actual time=318.243..319.042 rows=8677.00 loops=1)
                                                         Output: policyholder_5.home_region, policyholder_5.holder_id
                                                         Sort Key: policyholder_5.holder_id
                                                         Sort Method: quicksort  Memory: 656kB
-                                                        ->  Foreign Scan on south.policyholder policyholder_5  (cost=100.00..2136.94 rows=8677 width=10) (actual time=62.341..318.694 rows=8677.00 loops=1)
+                                                        ->  Foreign Scan on south.policyholder policyholder_5  (cost=100.00..2136.94 rows=8677 width=10) (actual time=62.343..316.566 rows=8677.00 loops=1)
                                                               Output: policyholder_5.home_region, policyholder_5.holder_id
                                                               Remote SQL: SELECT holder_id, home_region FROM public.policyholder
-                                            ->  Sort  (cost=11139.11..11239.11 rows=40000 width=8) (actual time=658.397..662.443 rows=40000.00 loops=1)
+                                            ->  Sort  (cost=11139.11..11239.11 rows=40000 width=8) (actual time=633.746..637.213 rows=40000.00 loops=1)
                                                   Output: policy_3.policy_id, policy_3.holder_id
                                                   Sort Key: policy_3.holder_id
                                                   Sort Method: quicksort  Memory: 2474kB
                                                   Buffers: shared hit=50
-                                                  ->  Append  (cost=100.00..8081.57 rows=40000 width=8) (actual time=2.051..634.878 rows=40000.00 loops=1)
+                                                  ->  Append  (cost=100.00..8081.57 rows=40000 width=8) (actual time=1.106..621.333 rows=40000.00 loops=1)
                                                         Buffers: shared hit=50
-                                                        ->  Foreign Scan on north.policy policy_3  (cost=100.00..3735.68 rows=15944 width=8) (actual time=2.048..21.537 rows=15944.00 loops=1)
+                                                        ->  Foreign Scan on north.policy policy_3  (cost=100.00..3735.68 rows=15944 width=8) (actual time=1.104..14.228 rows=15944.00 loops=1)
                                                               Output: policy_3.policy_id, policy_3.holder_id
                                                               Remote SQL: SELECT policy_id, holder_id FROM public.policy
-                                                        ->  Seq Scan on public.policy policy_4  (cost=0.00..117.83 rows=6783 width=8) (actual time=0.039..0.929 rows=6783.00 loops=1)
+                                                        ->  Seq Scan on public.policy policy_4  (cost=0.00..117.83 rows=6783 width=8) (actual time=0.028..0.716 rows=6783.00 loops=1)
                                                               Output: policy_4.policy_id, policy_4.holder_id
                                                               Buffers: shared hit=50
-                                                        ->  Foreign Scan on south.policy policy_5  (cost=100.00..4028.06 rows=17273 width=8) (actual time=62.949..606.757 rows=17273.00 loops=1)
+                                                        ->  Foreign Scan on south.policy policy_5  (cost=100.00..4028.06 rows=17273 width=8) (actual time=62.470..602.902 rows=17273.00 loops=1)
                                                               Output: policy_5.policy_id, policy_5.holder_id
                                                               Remote SQL: SELECT policy_id, holder_id FROM public.policy
 Planning Time: 0.917 ms
 JIT:
   Functions: 65
   Options: Inlining true, Optimization true, Expressions true, Deforming true
-  Timing: Generation 2.821 ms (Deform 1.030 ms), Inlining 18.983 ms, Optimization 178.328 ms, Emission 114.217 ms, Total 314.350 ms
-Execution Time: 2676.541 ms
+  Timing: Generation 2.893 ms (Deform 1.067 ms), Inlining 23.953 ms, Optimization 167.902 ms, Emission 116.119 ms, Total 310.867 ms
+Execution Time: 2663.773 ms

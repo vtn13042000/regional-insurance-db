@@ -372,7 +372,7 @@ def finish(cfg):
         d = on[k]["median_ms"] - r["median_ms"]
         e = {"median_off_ms": r["median_ms"], "median_on_ms": on[k]["median_ms"],
              "delta_ms": round(d, 3),
-             "delta_in_delay_units": round(d / cfg["delay_ms"], 1) if cfg["delay_ms"] else None}
+             "delta_in_delay_units": (round(d / cfg["delay_ms"], 1) + 0.0) if cfg["delay_ms"] else None}
         n2 = prep["N2"].get(k)
         if n2:
             est = n2.get("round_trips_estimate_per_server", {})

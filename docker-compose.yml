@@ -28,6 +28,7 @@ x-tools: &tools
     context: docker
     dockerfile: tools.Dockerfile
   image: ridb-tools:1
+  init: true                      # tini as PID 1: python gets SIGTERM, so a restart takes < 1 s, not 10 s
   user: "${RIDB_UID:-1000}:${RIDB_GID:-1000}"
   working_dir: /work
   volumes: [".:/work"]

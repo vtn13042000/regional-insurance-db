@@ -81,6 +81,20 @@ def wait_until(pred, t0, timeout=5.0):
     return None, state()
 
 
+def settled_counts(svc, timeout=5.0):
+    """A station's counts once the dashboard has caught up with earlier writes: two polls
+    PAGE_REFRESH_S apart that agree (so a write of the previous command is not missed)."""
+    t0 = time.time()
+    prev = counts(state(), svc)
+    while time.time() - t0 < timeout:
+        time.sleep(PAGE_REFRESH_S)
+        cur = counts(state(), svc)
+        if cur == prev:
+            return cur
+        prev = cur
+    return prev
+
+
 def timed_tile(t0, svc, table, before, delta=1):
     lat, st = wait_until(lambda s: (counts(s, svc) or {}).get(table, -1) >= before + delta, t0)
     if lat is None:
@@ -210,7 +224,7 @@ def rollback(args):
     for ctype in ("motor", "health", "property"):
         svc = r.choice(config.STATIONS)
         code, s = http("GET", ENTRY + "/api/sample?station=%s&table=policy&line=%s" % (svc, ctype))
-        before = counts(state(), svc)
+        before = settled_counts(svc)
         data = {"policy_id": s["key"], "office_id": r.randint(1, 30), "claim_type": ctype, "force_fail": 1}
         data.update(claim_fields(ctype, r))
         code, j = post("/api/claim", data)

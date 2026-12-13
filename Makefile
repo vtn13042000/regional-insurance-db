@@ -5,6 +5,7 @@
 #   make all                      ./build.sh $(DEPLOY): clean machines -> running system
 #   make up MACHINE=X             start the services placed on X, wait for SELECT 1
 #   make down [MACHINE=X]         stop every machine's services (volumes kept)
+#   make reset [MACHINE=X]        like down, and delete the data volumes (all data is lost)
 #   make stop STATION=s           stop one station (D8), on whichever machine hosts it
 #   make start STATION=s          start it again, wait for SELECT 1
 #   make ps [MACHINE=X]           container status per machine
@@ -17,7 +18,7 @@
 #   make loaded [SIZE=mini|lab]   exit 0 if a complete load of that size is in place (build.sh rerun)
 #   make link                     postgres_fdw servers, foreign schemas, all_<table> views on central
 #   make check [GROUP=name]       verification (plan section 4); nonzero exit on any failure
-#   make query Q=1..5|all [ON=s]  run a query, print rows, compare with the reference
+#   make query Q=1..5|4,5|all [ON=s]  run queries, print rows, compare with the reference
 #                                 (Q3: OFFICE=id MONTH=YYYY-MM override; EXPLAIN=1 ANALYZE=1 SQL=1)
 #   make delay-on | delay-off     30 ms netem in central's container towards other machines' stations
 #   make delay-status             delay state + probe (direct, postgres_fdw, host, ssh round trips)
@@ -106,9 +107,9 @@ link:
 check:
 	@$(TOOLS_CENTRAL) ridb.check $(if $(GROUP),--group "$(GROUP)")
 
-# make query Q=1..5|all [ON=station] [OFFICE=id MONTH=YYYY-MM] [EXPLAIN=1] [ANALYZE=1] [SQL=1]
+# make query Q=1..5|4,5|all [ON=station] [OFFICE=id MONTH=YYYY-MM] [EXPLAIN=1] [ANALYZE=1] [SQL=1]
 query:
-	@test -n "$(Q)" || { echo "usage: make query Q=1..5|all [ON=station] [OFFICE=id MONTH=YYYY-MM] [EXPLAIN=1] [ANALYZE=1] [SQL=1]"; exit 2; }
+	@test -n "$(Q)" || { echo "usage: make query Q=1..5|4,5|all [ON=station] [OFFICE=id MONTH=YYYY-MM] [EXPLAIN=1] [ANALYZE=1] [SQL=1]"; exit 2; }
 	@$(TOOLS_CENTRAL) ridb.query "$(Q)" $(if $(ON),--on "$(ON)") $(if $(OFFICE),--office "$(OFFICE)") \
 	  $(if $(MONTH),--month "$(MONTH)") $(if $(EXPLAIN),--explain) $(if $(ANALYZE),--analyze) $(if $(SQL),--sql)
 

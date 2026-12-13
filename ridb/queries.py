@@ -200,7 +200,8 @@ def plan_summary(plan_json, fetch_size=None, svc="local"):
                 loops = int(n.get("Actual Loops", 1) or 1)
                 kept = int(round(float(n["Actual Rows"]) * loops))
                 # rows that crossed the network = rows kept + rows removed by a local Filter
-                rows = kept + int(n.get("Rows Removed by Filter", 0) or 0)
+                # (EXPLAIN reports both per loop, so both are multiplied by loops)
+                rows = kept + int(round(float(n.get("Rows Removed by Filter", 0) or 0) * loops))
                 scan["actual_rows"] = kept
                 scan["rows_fetched"] = rows
                 scan["loops"] = loops

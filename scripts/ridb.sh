@@ -447,8 +447,13 @@ cmd_delay() {
       say "delay ON: ${ms} ms on packets from the central container ($dev) to $hosts"
       ;;
     off)
-      delay_off_dev "$dev"
-      say "delay OFF: no qdisc on the central container ($dev)"
+      if [ "$(delay_state "$dev")" = on ]; then
+        delay_off_dev "$dev"
+        say "delay OFF: removed the ${ms} ms qdisc from the central container ($dev)"
+      else
+        delay_off_dev "$dev"
+        say "delay OFF: it was already off (no netem qdisc on the central container, $dev)"
+      fi
       ;;
     quiet-off)
       if [ "$(delay_state "$dev" 2>/dev/null)" = on ]; then
@@ -527,6 +532,9 @@ cmd_tools() {
 }
 
 # Copy this checkout to MACHINE. Keeps the remote's own .deploy/ (except self), data/, results/.
+# The archive is unpacked into .deploy/sync.new first; then each top-level entry it contains
+# replaces the remote one as a whole, so a file deleted or renamed here does not linger there
+# (inside ridb/, scripts/, sql/, ...). Excluded paths are never in the archive, so never touched.
 cmd_sync() {
   local m=${1:-} cfgfile=${2:-$DEPLOY}
   [ -n "$m" ] || die "usage: ridb.sh sync MACHINE [CONFIG]"
@@ -542,7 +550,10 @@ cmd_sync() {
   COPYFILE_DISABLE=1 tar -czf - --exclude=./.git --exclude=./data --exclude=./results \
       --exclude=./.deploy --exclude=./deploy.toml --exclude='__pycache__' --exclude='*.pyc' \
       --exclude=./datagen/de05_insurance/output . |
-    ssh_to "$m" "mkdir -p $dir && cd $dir && tar -xzf - && mkdir -p .deploy"
+    ssh_to "$m" "mkdir -p $dir/.deploy && cd $dir && rm -rf .deploy/sync.new && mkdir .deploy/sync.new &&
+      tar -xzf - -C .deploy/sync.new && cd .deploy/sync.new &&
+      for e in * .[!.]*; do [ -e \"\$e\" ] || continue; rm -rf \"../../\$e\"; mv \"\$e\" ../../; done &&
+      cd ../.. && rmdir .deploy/sync.new"
   ssh_to "$m" "cat > $dir/deploy.toml" < "$cfgfile"
   echo "$m" | ssh_to "$m" "cat > $dir/.deploy/self"
   ssh_to "$m" "cd $dir && python3 ridb/config.py self" >/dev/null ||

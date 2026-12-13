@@ -1,11 +1,11 @@
 delay: off (configured delay_ms = 30; delayed destinations: 192.168.10.235)
-central container (85a335819d14582564e9592aa587ec32094d54ffb731dc8384981123fbb08168) tc on eth0:
+central container (c6a6b7c860232c94a40a08053eb88394a46682ed5d51c40dca958b7f6862cc05) tc on eth0:
   qdisc noqueue 0: root refcnt 2 
 probe: median of 5 timings after 1 warm-up, in ms (one session per line)
-  central container -> north (A 192.168.10.234:5434) SELECT 1                       0.0 ms
-  central container -> south (B 192.168.10.235:5435) SELECT 1                       0.4 ms
-  central -> north (A) postgres_fdw: SELECT 1 FROM north.policyholder LIMIT 1       0.6 ms
-  central -> south (B) postgres_fdw: SELECT 1 FROM south.policyholder LIMIT 1       1.3 ms
+  central container -> north (A 192.168.10.234:5434) SELECT 1                       0.1 ms
+  central container -> south (B 192.168.10.235:5435) SELECT 1                       0.3 ms
+  central -> north (A) postgres_fdw: SELECT 1 FROM north.policyholder LIMIT 1       0.8 ms
+  central -> south (B) postgres_fdw: SELECT 1 FROM south.policyholder LIMIT 1       1.4 ms
   machine A host -> north (A 192.168.10.234:5434) SELECT 1                          0.1 ms
-  machine A host -> south (B 192.168.10.235:5435) SELECT 1                          0.5 ms
-  machine A host -> machine B: ssh asus@192.168.10.235 true                       334.4 ms
+  machine A host -> south (B 192.168.10.235:5435) SELECT 1                          0.4 ms
+  machine A host -> machine B: ssh asus@192.168.10.235 true                       342.5 ms

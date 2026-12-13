@@ -404,11 +404,14 @@ def container_deploy_file(cfg, machine):
     """Path of the config relative to the checkout, which is all the tools container sees
     (mounted at /work). A config kept outside the checkout is copied into .deploy/."""
     rel = os.path.relpath(cfg["path"], ROOT)
+    copy = os.path.join(".deploy", "deploy-%s.toml" % machine)
     if rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
-        rel = os.path.join(".deploy", "deploy-%s.toml" % machine)
+        rel = copy
         os.makedirs(os.path.join(ROOT, ".deploy"), exist_ok=True)
         with open(cfg["path"], "rb") as src, open(os.path.join(ROOT, rel), "wb") as dst:
             dst.write(src.read())
+    elif os.path.exists(os.path.join(ROOT, copy)):
+        os.remove(os.path.join(ROOT, copy))      # stale copy of an earlier outside config
     return rel
 
 

@@ -11,8 +11,11 @@
 #   5. on central's machine: make data load link check   (only the targets implemented so far)
 #      Rerun: if `make loaded` says a complete load of the requested size is already in place
 #      (same load stamp on the reference and the 3 stations), data and load are skipped and the
-#      data is kept; link and check still run. A missing, partial or mixed load, or another
-#      size, loads as usual. `make load` by hand always reloads from empty.
+#      data is kept; link and check still run. If only data/<size>/ (the generator's CSV
+#      files) is missing, `make data` regenerates it and load is still skipped. If the stamps
+#      cannot be read (a database does not answer), the build stops rather than reload.
+#      A missing, partial or mixed load, or another size, loads as usual. `make load` by hand
+#      always reloads from empty.
 #   6. make entry dash, print URLs and the station map    (only if implemented)
 #
 # Data is kept across runs. --reset deletes every station's volume first (asks nothing),
@@ -20,7 +23,7 @@
 # bash >= 3.2.
 set -eu
 
-usage() { sed -n '2,3p' "$0" | sed 's/^# //'; exit 2; }
+usage() { sed -n '2p' "$0" | sed 's/^# //'; exit 2; }
 
 CONFIG="" SIZE_OPT="" SKIP_SYNC=0 RESET=0
 while [ $# -gt 0 ]; do
@@ -104,8 +107,26 @@ if [ "$RESET" = 0 ] && make -s --no-print-directory implemented T=loaded 2>/dev/
          "'make load SIZE=${SIZE:-$(cfg get size)}' or './build.sh <config> --reset'."
     for t in link check; do run_target "$t"; done
   else
-    echo "--- ${LOADED:-not loaded: make loaded failed}: loading"
-    LOADED=""
+    case "$LOADED" in
+      *"data/"*"/ is missing"*)
+        # the 4 databases hold the same complete load of this size; only the generator's CSV
+        # files are gone (make check reads summary.json from them). The generator is
+        # deterministic: regenerate the files, keep the databases.
+        echo "--- ${LOADED#not loaded: }, but the databases hold a complete load: make data only," \
+             "make load SKIPPED, data kept"
+        for t in data link check; do run_target "$t"; done
+        ;;
+      *"cannot read the load stamps"*)
+        echo "build.sh: ${LOADED#not loaded: }" >&2
+        echo "build.sh: stopping instead of reloading (that would delete rows added since the load)." \
+             "Check the stations (make ping), then rerun; './build.sh <config> --reset' reloads from empty." >&2
+        exit 1
+        ;;
+      *)
+        echo "--- ${LOADED:-not loaded: make loaded failed}: loading"
+        LOADED=""
+        ;;
+    esac
   fi
 fi
 if [ -z "$LOADED" ]; then
@@ -116,7 +137,7 @@ step "6/6 entry UI and dashboard"
 for t in entry dash; do run_target "$t"; done
 
 step "done in $(( $(date +%s) - T0 ))s"
-cfg describe
+cfg describe 2>/dev/null       # warnings were already printed at step 1
 APPS_HOST=$(cfg host "$(cfg apps-machine)")
 PORTS=$(cfg get ports)
 port_of() { echo "$PORTS" | python3 -c 'import ast,sys; print(ast.literal_eval(sys.stdin.read())[sys.argv[1]])' "$1"; }

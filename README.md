@@ -1,79 +1,61 @@
 # Regional Insurance Database
 
-A distributed PostgreSQL 18 database for an insurer with three regional offices.
-CS5104 Advanced Database Systems, final group project, Topic 5 (Bảo hiểm ba văn phòng vùng).
+CS5104 Advanced Database Systems · final group project · Topic 5 (Bảo hiểm ba văn phòng vùng)
 
 Tiếng Việt: [README.vi.md](README.vi.md)
 
-The system takes the instructor's centralized insurance schema and splits it over three
-PostgreSQL stations, `north`, `central` and `south`, on k ≥ 2 machines of a LAN. Each station
-keeps only its own region's data. `central` is also the coordinator: it answers global queries
-through `postgres_fdw`. A fourth, unfragmented PostgreSQL instance (the *reference*) holds the
-same data in one place and is used only to verify results. One config file, `deploy.toml`,
-describes the machines; one script, `build.sh`, builds the whole system from it. An entry UI and
-a live dashboard run next to the coordinator. The design and its reasoning are in
-[docs/DESIGN_AND_PLAN.md](docs/DESIGN_AND_PLAN.md)
-([Tiếng Việt](docs/DESIGN_AND_PLAN.vi.md)).
+## 1. What this is
 
-## Status
+An insurer works in three regions. This project takes the instructor's centralized insurance
+schema and distributes it over three PostgreSQL 18 **stations**, `north`, `central` and `south`,
+running in Docker on k ≥ 2 machines of a LAN. Each station stores only its own region's
+policyholders and everything that depends on them. `central` is also the **coordinator**: through
+`postgres_fdw` it answers the five global queries Q1–Q5 with results identical to a fourth,
+unfragmented PostgreSQL instance, the **reference**. An **entry UI** writes new rows directly to
+the right station. A **dashboard** shows every station's state and row counts live. One config
+file, `deploy.toml`, describes the machines. One command, `./build.sh deploy.toml` (or `make all`),
+builds the whole system from clean machines: it generates and loads the data, links the
+coordinator, verifies everything and starts both UIs.
 
-| Phase (plan section 8) | Scope | State |
-|---|---|---|
-| 0 | Config resolver, Docker images, `build.sh` (start-up part), `make up/down/stop/start`, SSH transport, FDW probe | **Done.** Verified on two real machines (k = 2) by an independent QC run |
-| 1 | Schema, `make data`, `make load`, `make link`, `make check` | Done, verified at k = 2. Sections below still label it "planned" until the final README update |
-| 2 | Queries Q1–Q5, `make delay-on/off`, `make bench` | Done, verified at k = 2. Sections below still label it "planned" until the final README update |
-| 3 | Entry UI (`make entry`), dashboard (`make dash`) | Done, verified at k = 2. Sections below still label it "planned" until the final README update |
-| 4 | Clean-machine rebuild, runbook, report, tag `final` | Planned |
+The design and its reasons are in [docs/DESIGN_AND_PLAN.md](docs/DESIGN_AND_PLAN.md)
+([Tiếng Việt](docs/DESIGN_AND_PLAN.vi.md)). The demo steps are in
+[docs/RUNBOOK.md](docs/RUNBOOK.md), and the measured figures N1–N5 are explained in
+[docs/RESULTS_NOTES.md](docs/RESULTS_NOTES.md).
 
-In this README, **available** means the command exists in the committed code and was run on the
-two-machine test setup. **Planned** means the design is fixed in the plan but the code is not
-committed yet. A real three-machine run (k = 3) has not been done; only its config resolution is
-tested.
+**Status.** Phases 0–4 of the plan are done and were verified on two real machines (k = 2) by an
+independent check of each phase. From clean volumes, `make all` builds the system in 40 s and
+`make check` passes 127 of 127 checks. A real three-machine run (k = 3) has not been done; only the
+config resolution for it is tested (section 15). The git tag `final`, the report and the slides
+are still to do by the group.
 
-| Available now | Planned |
-|---|---|
-| `./build.sh` steps 1–4: resolve config, preflight, sync, start stations, transport check | `build.sh` steps 5–6: data, load, link, check, entry UI, dashboard |
-| `make all up down reset stop start ps ping probe describe sync help` | `make data load link check bench delay-on delay-off entry dash` |
-| `scripts/ridb.sh` helper commands, `scripts/outage_test.sh` | A command to run one query and print it (name not fixed yet) |
-| Config validation tests: `bash tests/config/run.sh` | `results/` output of `make bench` |
-
----
-
-## Contents
-
-1. [Architecture at a glance](#1-architecture-at-a-glance)
-2. [Prerequisites](#2-prerequisites)
-3. [Quick start](#3-quick-start)
-4. [Config reference (`deploy.toml`)](#4-config-reference-deploytoml)
-5. [Command reference](#5-command-reference)
-6. [Data](#6-data)
-7. [Queries Q1–Q5](#7-queries-q1q5)
-8. [Verification, measurement, entry UI and dashboard](#8-verification-measurement-entry-ui-and-dashboard)
-9. [Demo map D1–D8](#9-demo-map-d1d8)
-10. [Repository layout](#10-repository-layout)
-11. [Troubleshooting](#11-troubleshooting)
-12. [Limits and unverified items](#12-limits-and-unverified-items)
-13. [AI assistance](#13-ai-assistance)
-14. [Team and task assignment](#14-team-and-task-assignment)
+Contents: [2 Architecture](#2-architecture-at-a-glance) ·
+[3 Prerequisites](#3-prerequisites) · [4 Quick start](#4-quick-start) ·
+[5 Config reference](#5-config-reference-deploytoml) · [6 Commands](#6-command-reference) ·
+[7 Data](#7-data) · [8 Queries](#8-queries-q1q5) · [9 Verification](#9-verification-make-check) ·
+[10 Measurement](#10-measurement-make-bench-and-the-30-ms-delay) ·
+[11 Entry UI and dashboard](#11-entry-ui-and-dashboard) · [12 Demo map](#12-demo-map-d1d8) ·
+[13 Repository layout](#13-repository-layout) · [14 Troubleshooting](#14-troubleshooting) ·
+[15 Limits](#15-limits-and-unverified-items) · [16 AI assistance](#16-ai-assistance) ·
+[17 Team](#17-team-and-task-assignment)
 
 ---
 
-## 1. Architecture at a glance
+## 2. Architecture at a glance
 
 | Component | What it is | Where it runs |
 |---|---|---|
-| `north`, `central`, `south` | One PostgreSQL 18 instance per region, database `insurance` | Placed by `deploy.toml` (see 4.3) |
-| Coordinator | The `central` station. It has `postgres_fdw` links to the two other stations and one view `all_<table>` per fragmented table (planned, phase 1) | With `central` |
-| Reference | A fourth PostgreSQL instance with all data, unfragmented. Used by `make check` and `make bench`, by the dashboard summary, and as the replay target of the entry UI, which copies every committed write into it (all planned) | Machine 1 for k ≤ 3, machine 4 for k ≥ 4 |
-| Entry UI | Web form that writes new rows directly to the right station (planned, phase 3) | Always on central's machine |
-| Dashboard | Web page with one tile per station, read directly from each station (planned, phase 3) | Always on central's machine |
-| Tools container | `python:3.12` image that runs all project Python (generator, loader, checks, UIs) | Built and used on central's machine |
+| `north`, `central`, `south` | One PostgreSQL 18 container per region, database `insurance` | Placed by `deploy.toml` (section 5.3) |
+| Coordinator | The `central` station. It has a `postgres_fdw` server for `north` and `south`, a schema `north` and `south` with their eight fragmented tables as foreign tables, and one view `all_<table>` per fragmented table | With `central` |
+| Reference | A fourth PostgreSQL container with all the data, not fragmented. Used only to verify: by `make check`, `make query`, `make bench` and the dashboard summary. The entry UI copies every committed write into it | Machine 1 for k ≤ 3, machine 4 for k ≥ 4 |
+| Entry UI | Web form and JSON API on port 8001. Writes each new row directly to its station | Always on central's machine |
+| Dashboard | Web page on port 8002. One tile per station, read directly from each station | Always on central's machine |
+| Tools container | `python:3.12-slim` with `psycopg` and `flask`. Runs all project Python: generator, loader, checks, queries, bench, the two UIs | Central's machine |
 
 Every database connection goes to a machine's **LAN address and published port**, also between
-two services on the same machine. Placement can change without code changes, and a LAN problem
-cannot hide behind a container alias.
+two containers on the same machine. Placement can change without code changes, and a LAN problem
+cannot hide behind a container name.
 
-### k = 2 (the tested setup)
+### k = 2 (the tested layout)
 
 ```mermaid
 flowchart LR
@@ -88,18 +70,18 @@ flowchart LR
     S[("south :5435")]
   end
   C -- "postgres_fdw, same machine, never delayed" --> N
-  C -- "postgres_fdw over the LAN, 30 ms when delay is on" --> S
+  C -- "postgres_fdw over the LAN, +30 ms with make delay-on" --> S
   E -- "direct writes" --> C
   E --> N
   E --> S
+  E -. "replay" .-> R
   D -. "direct reads" .-> C
   D -.-> N
   D -.-> S
   D -.-> R
-  E -. "replay" .-> R
 ```
 
-### k = 3 (config resolution tested, no real run yet)
+### k = 3 (config resolution tested; no real run)
 
 ```mermaid
 flowchart LR
@@ -115,224 +97,206 @@ flowchart LR
   subgraph MC["Machine C · 192.168.1.12"]
     S[("south :5435")]
   end
-  C -- "postgres_fdw over the LAN" --> N
-  C -- "postgres_fdw over the LAN" --> S
+  C -- "postgres_fdw over the LAN, +30 ms with make delay-on" --> N
+  C -- "postgres_fdw over the LAN, +30 ms with make delay-on" --> S
   E --> C
   E --> N
   E --> S
+  E -. "replay" .-> R
   D -.-> C
   D -.-> N
   D -.-> S
   D -.-> R
-  E -. "replay" .-> R
 ```
-
-With k = 3, `north` has its own machine, so Q1 no longer runs on central's machine. For demo D8
-(stop a station on another machine, Q1 must keep working) stop `south` in both layouts.
 
 ### Fragmentation
 
-| Table | How it is split | Where it lives | Enforced by |
+| Table | How it is split | Where it lives | How it is enforced |
 |---|---|---|---|
-| `policyholder` | Primary horizontal, `home_region = '<station>'` | The station of the holder's region | `CHECK (home_region IS NOT NULL AND home_region = '<station>')` on each station |
-| `policy` | Derived horizontal, follows `policyholder` via `holder_id` | With its holder | Local FK, `CHECK (holder_id IS NOT NULL)` |
-| `claim` | Derived horizontal, follows `policy` via `policy_id` | With its policy, not at the filing office | Local FK, `CHECK (policy_id IS NOT NULL)`, a JSONB `CHECK` on `detail` per `claim_type` |
+| `policyholder` | Primary horizontal: `home_region = '<station>'` | The station of the holder's region | `CHECK (home_region IS NOT NULL AND home_region = '<station>')` on each station |
+| `policy` | Derived horizontal, follows `policyholder` through `holder_id` | With its holder | Local FK to `policyholder`, `CHECK (holder_id IS NOT NULL)` |
+| `claim` | Derived horizontal, follows `policy` through `policy_id` | With its policy, **not** at the filing office | Local FK to `policy`, `CHECK (policy_id IS NOT NULL)`, a JSONB `CHECK` on `detail` per `claim_type` |
 | `claim_motor`, `claim_health`, `claim_property` | Derived horizontal, follow `claim` | With their claim | Local FK from the schema |
 | `claim_motor_part`, `claim_health_item` | Derived horizontal, follow their subtype table | With their parent row | Local FK from the schema |
 | `plan`, `office` | Replicated | Full copy on every station | Loaded from the same CSV; `make check` compares every copy with the reference |
 
 Consequences:
 
-- No foreign key crosses stations. Every FK is a real FK on each station.
-- A claim filed at an office in another region (about 7% of claims in the generated data) is
-  stored with its policy. `claim.office_id` records the filing office. Such a row is what forces
-  Q3 to read every station.
-- New keys: one sequence per table per station, `INCREMENT 3`, offset 0 for north, 1 for
-  central, 2 for south, starting above the generated maximum. No two stations can issue the same
-  `holder_id`, `policy_id` or `claim_id`.
-- `claim.detail` (`jsonb`) and the relational detail rows hold the same information. A `CHECK`
-  validates the JSON shape. Agreement between the two forms spans tables, so it is checked by
-  `make check`, and the entry UI writes both in one transaction.
-
-All of this is phase 1 work and is described from the plan. Reasons and alternatives:
-[docs/DESIGN_AND_PLAN.md](docs/DESIGN_AND_PLAN.md), sections 1 and 9.
+- No foreign key crosses stations. All nine FKs of the schema are real FKs on every station.
+- A claim filed at an office in another region (7.11 % of claims) is stored with its policy.
+  `claim.office_id` records where it was filed. These rows are why Q3 must read every station.
+- New keys come from one sequence per table per station with `INCREMENT 3`, starting above the
+  generator's maximum key. The residue `key mod 3` is 0 on north, 1 on central and 2 on south, so
+  two stations can never issue the same `holder_id`, `policy_id` or `claim_id`.
+- `claim.detail` (`jsonb`) and the relational detail rows hold the same information. The JSONB
+  `CHECK` validates the JSON shape. Agreement between the two forms spans tables, so `make check`
+  verifies it, and the entry UI writes both in one transaction.
 
 ---
 
-## 2. Prerequisites
+## 3. Prerequisites
 
-### On every machine that hosts a station
+### Every machine that hosts a station
 
 | Need | Why | Checked by preflight |
 |---|---|---|
-| Linux with Docker Engine, and the user can run `docker` without `sudo` | All services run in containers | `docker` command only |
+| Linux with Docker Engine; the user runs `docker` without `sudo` | Every service is a container | Yes (`docker` and the daemon) |
 | Docker Compose v2 plugin (`docker compose`, not `docker-compose`) | One compose file serves every machine | Yes |
-| `make`, `bash`, `tar` | Make targets, scripts, sync | `make` and `tar` yes |
-| `python3` ≥ 3.8 (standard library only) | Config resolver `ridb/config.py` | Yes |
-| The configured ports free, or already published by this project's containers | Stations publish their ports on the LAN | Yes |
-| Internet access on the first build | Pulls `postgres:18`, `python:3.12-slim`, Debian `iproute2`, and `psycopg` and `flask` from PyPI | No |
+| `make`, `bash`, `tar` | Make targets, scripts, sync | `make` and `tar` |
+| `python3` ≥ 3.8, standard library only | Config resolver `ridb/config.py` | Yes |
+| `ss`, `lsof` or `netstat` | Preflight's port check | No (uses the first one found) |
+| The configured ports free, or published by this project's `ridb-*` containers | Stations publish their ports on the LAN | Yes |
+| Internet access for the first build | Pulls `postgres:18` and `python:3.12-slim`, Debian `iproute2`, `psycopg` 3.2 and `flask` 3.1 from PyPI | No |
 
-Tested versions: Python 3.10, Docker 29, Compose v5 (machine A); Python 3.8.10, Docker 28,
-Compose v2.35 (machine B). Docker and Compose versions older than these are untested.
+Tested: machine A with Python 3.10, Docker 29, Compose v5; machine B with Python 3.8.10, Docker 28,
+Compose v2.35. Hosts never need Python ≥ 3.11: the generator and all project Python run in the
+tools container.
 
-### On the control device (where you run `build.sh`)
+### The control device (where you run `build.sh`)
 
-The control device can be machine 1 itself (tested) or another computer on the LAN (code path
-exists, not run).
+It can be machine 1 itself (this is what was tested) or another computer on the LAN (the code path
+exists, but it was not run).
 
 | Need | Why |
 |---|---|
-| `bash`, `python3` ≥ 3.8, `make`, `tar` | Runs `build.sh` and the resolver, creates the sync archive |
-| OpenSSH client and key login to every other machine | Preflight, sync, forwarded commands. Every call uses `BatchMode=yes`, so a password prompt is never shown; a missing key fails with a message |
+| `bash`, `python3` ≥ 3.8, `make`, `tar` | Runs `build.sh`, the resolver and the sync archive |
+| OpenSSH client and key login to every other machine | Preflight, sync and forwarded commands. Every call uses `BatchMode=yes`, so there is never a password prompt; a missing key fails with a message |
 | A clone of this repository | `build.sh` copies it to the other machines |
+| A web browser | Entry UI and dashboard |
 
-**One-time SSH step.** A device that has never connected to a machine does not have its host key,
-and batch-mode SSH then fails. Log in once by hand to accept the key, for example
-`ssh -i ~/.ssh/id_ed25519 user@192.168.1.11 true`. Preflight recognises "Host key verification
-failed" and tells you to do this. If key login is not set up yet, copy your public key first
-(`ssh-copy-id -i ~/.ssh/id_ed25519.pub user@192.168.1.11`).
+**One-time SSH step.** Batch-mode SSH fails on the first connection from a device, because the
+remote host key is not yet in `~/.ssh/known_hosts`. Log in once by hand, for example
+`ssh -i ~/.ssh/id_ed25519 user@192.168.1.11 true`, and accept the key. Preflight recognizes
+"Host key verification failed" and says so. If key login is not set up yet, run
+`ssh-copy-id -i ~/.ssh/id_ed25519.pub user@192.168.1.11` first.
 
 ### Network
 
-| From | To | Port (default) | Used for |
+| From | To | Port (default) | For |
 |---|---|---|---|
 | Control device | Each other machine | `ssh_port` (22) | Preflight, sync, forwarded `make` targets |
-| Central's machine (host and its containers) | Every station and the reference | 5433–5436, from `[ports]` | `postgres_fdw`, ping, probe; later load, check, entry UI, dashboard |
-| Each machine | Its own LAN address | Its own station ports | Readiness check (`SELECT 1` from the host network) |
-| A browser on the LAN | Central's machine | 8001, 8002 | Entry UI and dashboard (planned) |
+| Central's machine: host, central container, tools and UI containers | Every station and the reference | 5433–5436 (`[ports]`) | `postgres_fdw`, load, link, check, queries, bench, entry writes, dashboard reads |
+| Each machine's host | Its own LAN address | Its own station ports | Readiness check (`SELECT 1`) |
+| Browsers, `scripts/demo.py` | Central's machine | 8001, 8002 | Entry UI and dashboard |
 
-Machine A in the test setup runs `ufw` with an INPUT policy of DROP, and the published station
-ports were still reachable from machine B. Wi-Fi networks with client isolation block
-machine-to-machine traffic and will not work.
+Machine A in the test setup runs `ufw` with an INPUT policy of DROP; the published Docker ports
+were still reachable from machine B. A Wi-Fi network with client isolation blocks traffic between
+machines and will not work.
 
 ---
 
-## 3. Quick start
+## 4. Quick start
 
 ```sh
-# 1. On the control device (here: machine A)
+# On the control device (here: machine A)
 git clone <repository-url> regional-insurance-db
 cd regional-insurance-db
 
-# 2. Describe your machines. Start from an example and edit host, ssh, identity_file.
+# Describe your machines: start from an example, edit host, ssh, identity_file
 cp config/deploy.k2.example.toml deploy.toml     # or config/deploy.k3.example.toml
 $EDITOR deploy.toml
-make describe                                    # resolve and print the placement; no side effects
+make describe                                    # resolves and prints the placement; touches nothing
 
-# 3. Database password (optional: build.sh copies .env.example to .env if .env is missing)
-cp .env.example .env
-$EDITOR .env                                     # set PGPASSWORD before the first build
+# Optional: database password (build.sh copies .env.example to .env when .env is missing)
+cp .env.example .env && $EDITOR .env
 
-# 4. Build
-./build.sh deploy.toml                           # same as: make all
+# Build everything
+./build.sh deploy.toml                           # the same as: make all
 ```
 
 `deploy.toml` in the repository is the group's own test config. Replace it with yours.
 
-`build.sh` prints six steps. Abridged output of a k = 2 run at phase 0 (addresses replaced with
-placeholders; the real run took 12–14 s with images already built):
+`build.sh` prints six steps. Abridged output of the gate run from clean volumes (k = 2, lab;
+addresses replaced by the example ones):
 
 ```
 === [0s] 1/6 resolve /home/user/regional-insurance-db/deploy.toml
+created .env from .env.example
+=== [0s] 2/6 preflight
+=== [2s] 3/6 sync
+=== [3s] 4/6 start stations
+ridb: north ready: SELECT 1 on 192.168.1.10:5434 (2s)
+ridb: south ready: SELECT 1 on 192.168.1.11:5435 (1s)
+=== [14s] 5/6 data, load, link, check
+--- not loaded: no load stamp on north, central, south, reference: loading
+--- make data (on machine A)
+generator datagen/de05_insurance/generate.py sha256 88e5aa32…1fd77 OK (seed 846051)
+--- make load (on machine A)
+policyholder            7934     3389     8677     20000      20000         20000  OK
+claim                  23796    10311    25893     60000      60000         60000  OK
+load OK: lab on all 4 databases in 4.9s. …
+--- make link (on machine A)
+link OK in 1.9s
+--- make check (on machine A)
+check OK: 127 passed, 0 failed (7.2s)
+=== [37s] 6/6 entry UI and dashboard
+=== [40s] done in 40s
 k = 2 machines, dataset = lab
   machine A    192.168.1.10     north:5434  central:5433  reference:5436  entry:8001  dash:8002
   machine B    192.168.1.11     south:5435
-ssh access:
-  machine A    local  (dir ~/regional-insurance-db)
-  machine B    user@192.168.1.11 key ~/.ssh/id_ed25519  (dir ~/regional-insurance-db)
-dataset size: lab
-control device: machine A
-
-=== [1s] 2/6 preflight
-preflight A: ok    port 5434 free
-...
-=== [2s] 3/6 sync
-ridb: sync -> machine B (user@192.168.1.11:~/regional-insurance-db)
-
-=== [3s] 4/6 start stations
-ridb: north ready: SELECT 1 on 192.168.1.10:5434 (1s)
-ridb: central ready: SELECT 1 on 192.168.1.10:5433 (0s)
-ridb: reference ready: SELECT 1 on 192.168.1.10:5436 (0s)
-ridb: machine B is remote: forwarding 'make up MACHINE=B' over SSH
-ridb: south ready: SELECT 1 on 192.168.1.11:5435 (1s)
-station    machine address               from-host  from-central   from-tools
-central    A       192.168.1.10:5433     OK(1)      self(n/a)      OK(1)
-north      A       192.168.1.10:5434     OK(1)      OK(1)          OK(1)
-south      B       192.168.1.11:5435     OK(1)      OK(1)          OK(1)
-reference  A       192.168.1.10:5436     OK(1)      OK(1)          OK(1)
-...
-=== [..s] 5/6 data, load, link, check
---- make data: not implemented yet, skipped
-...
-skipped (not implemented yet): data load link check entry dash
+entry UI : http://192.168.1.10:8001/
+dashboard: http://192.168.1.10:8002/
 ```
 
-What you should then see:
-
-- `make ps` lists `ridb-a-central-1`, `ridb-a-north-1`, `ridb-a-reference-1` on A and
-  `ridb-b-south-1` on B, all `Up (healthy)` on image `ridb-station:18`.
-- `make ping` prints the table above with every cell `OK(1)`. `self(n/a)` for central is
-  expected: a container cannot reach its own published port (see Troubleshooting).
-- `make probe` returns one row from `north` (machine A) and one from `south` (machine B), read on
-  central through `postgres_fdw`.
-
-As later phases land, steps 5 and 6 run instead of being skipped, the skipped line disappears, and
-`build.sh` prints the entry UI and dashboard URLs, `http://<central host>:8001/` and
-`http://<central host>:8002/`.
+Then open the two URLs. The dashboard shows four green tiles (three stations and the reference)
+and every summary row `=`.
 
 **Reruns and data.**
 
-| Action | Effect on data | State |
+| Action | Effect on data | Measured |
 |---|---|---|
-| `./build.sh deploy.toml` or `make all` again | Keeps the station volumes and their data | Available (phase 0) |
-| The same, once data and load exist | Keeps the data: if the system already holds a complete load of the requested size, `make data` and `make load` are skipped; `make link` and `make check` still run and the UIs are started | Planned (phase 4) |
-| `./build.sh deploy.toml --reset` | Deletes every station's data volume, then starts fresh (and, once load exists, reloads) | Available; reload planned |
-| `make load` run by hand | Always reloads all four databases from empty | Planned (phase 1) |
+| `./build.sh deploy.toml` / `make all` again, after a complete load of the same size | Keeps the data, including rows added through the entry UI. Prints `make data, make load: SKIPPED, data kept (complete lab load …)`, then still runs link and check and restarts the UIs | 28 s; counts before and after identical |
+| The same after `make down` | Same: volumes survive `make down` | 28 s |
+| The databases hold a complete load, but `data/<size>/` (the generator CSVs) is missing | Runs `make data` only (the generator is deterministic); load is skipped and the data kept | 31 s |
+| A load stamp cannot be read (a database does not answer) | Stops with an error instead of reloading; check with `make ping`, then rerun | — |
+| A missing, partial or mixed load, or another `--size` | Loads: `--- not loaded: <reason>: loading` | — |
+| `./build.sh deploy.toml --reset` | Deletes every station's volume on every machine, then generates, loads, links and checks from empty | 43 s |
+| `make load` by hand | Always reloads all four databases from empty | ~5 s for lab |
 
 ---
 
-## 4. Config reference (`deploy.toml`)
+## 5. Config reference (`deploy.toml`)
 
-The resolver is `ridb/config.py` (Python ≥ 3.8, standard library only; it uses `tomllib` on
-Python ≥ 3.11 and a small built-in TOML subset parser otherwise). Any error stops `build.sh` at
-step 1, before a machine is touched, with exit code 2 and a one-line `config error: …` message.
-Unknown sections and unknown keys are rejected, so a typo fails instead of being ignored.
+The resolver is `ridb/config.py`: Python ≥ 3.8, standard library only. It uses `tomllib` on
+Python ≥ 3.11 and a small built-in parser for the TOML subset used here otherwise. Any error stops
+`build.sh` at step 1, before a machine is touched, with exit code 2 and one line
+`config error: …`. Unknown sections and unknown keys are rejected, so a typo fails instead of being
+ignored.
 
-### 4.1 `[project]` (optional)
-
-| Key | Type | Default | Meaning and rules |
-|---|---|---|---|
-| `name` | string | `"ridb"` | Prefix of the Docker Compose project, `<name>-<machine in lower case>`. Containers are then named like `ridb-a-central-1` and volumes like `ridb-a_central-data`. Lower-case letters, digits, `-`, `_`; starts with a letter |
-| `size` | string | `"lab"` | Dataset: `"mini"` or `"lab"`. `build.sh --size` overrides it for one run |
-| `delay_ms` | integer | `30` | Delay added by `make delay-on` (planned). 0–10000 |
-| `fdw_fetch_size` | integer | `1000` | `postgres_fdw` `fetch_size`: rows per round trip. Used by `make probe` now and `make link` later. 1–1000000 |
-
-### 4.2 `[machines.<name>]` (at least two)
-
-The number of `[machines.*]` tables is k. **Their order in the file matters**: it drives
-placement. Machine names use letters, digits, `-`, `_`, and two names may not differ only in
-case.
+### 5.1 `[project]` (optional)
 
 | Key | Type | Default | Meaning and rules |
 |---|---|---|---|
-| `host` | string | required | LAN address that the control device and the other machines use to reach this machine. Never loopback: `127.x`, `::1`, `0.0.0.0`, `localhost` and hostnames that resolve to loopback are rejected. No two machines may share a host, also not through two names that resolve to the same address |
-| `ssh` | string | `""` | How the control device logs in. `"local"`: this is the machine `build.sh` runs on (at most one machine). `"user@address"`: the normal case. A bare address: SSH with ssh's default user name. `""`: local if `host` is one of this device's addresses, otherwise SSH to `host`. Whitespace, shell characters, a leading `-` and an empty user or host are rejected. A target that is neither an IP address nor a dotted name gives a **warning**, because it is probably an `~/.ssh/config` alias, which will not work on another device |
-| `identity_file` | string | none | Private key **on the control device**, `~` allowed. Adds `-i <file> -o IdentitiesOnly=yes`. Its existence is checked only when SSH to this machine is actually used, so the synced copy of the config still loads on a machine that does not have the key. Ignored, with a warning, when `ssh = "local"`. Without it, ssh uses your default keys and agent |
+| `name` | string | `"ridb"` | Compose project prefix `<name>-<machine in lower case>`: containers `ridb-a-central-1`, volumes `ridb-a_central-data`. Lower-case letters, digits, `-`, `_`; starts with a letter |
+| `size` | string | `"lab"` | Dataset, `"mini"` or `"lab"`. `build.sh --size` and `make … SIZE=` override it |
+| `delay_ms` | integer | `30` | Delay added by `make delay-on`. 0–10000 |
+| `fdw_fetch_size` | integer | `1000` | `postgres_fdw` `fetch_size`: rows per round trip. 1–1000000 |
+
+### 5.2 `[machines.<name>]` (at least two)
+
+The number of `[machines.*]` tables is k, and **their order in the file decides placement**.
+Machine names use letters, digits, `-` and `_`; two names may not differ only in case.
+
+| Key | Type | Default | Meaning and rules |
+|---|---|---|---|
+| `host` | string | required | The LAN address that the control device and the other machines use to reach this machine. Never loopback: `127.x`, `::1`, `0.0.0.0`, `localhost`, and host names that resolve to loopback are rejected. No two machines may share a host, also not through two names that resolve to the same address |
+| `ssh` | string | `""` | How the control device logs in. `"local"`: the machine `build.sh` runs on (at most one). `"user@address"`: the normal case. A bare address: ssh's default user. `""`: local if `host` is one of this device's addresses, otherwise SSH to `host`. Spaces, shell characters, a leading `-`, an empty user or host are rejected. A value that is neither an IP address nor a dotted name gives a **warning**: it is probably an `~/.ssh/config` alias, which will not work on another device |
+| `identity_file` | string | none | Private key **on the control device**; `~` allowed. Adds `-i <file> -o IdentitiesOnly=yes`. Its existence is checked only when SSH to this machine is actually used, so the synced copy still loads on a machine without the key. Ignored, with a warning, when `ssh = "local"`. Without it, ssh uses your default keys and agent |
 | `ssh_port` | integer | ssh default (22) | 1–65535. Adds `-p <port>` |
 | `dir` | string | `"~/regional-insurance-db"` | Checkout path on that machine; `build.sh` creates it. No spaces or shell characters |
 
 Every SSH call goes through one helper (`ssh_to` in `scripts/ridb.sh`) with
-`-o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=10 -o ServerAliveCountMax=3` plus the
-key and port above. Nothing depends on `~/.ssh/config`. Setting `RIDB_SSH_NO_CONFIG=1` adds
+`-o BatchMode=yes -o ConnectTimeout=8 -o ServerAliveInterval=10 -o ServerAliveCountMax=3`, plus
+the key and port above. Nothing depends on `~/.ssh/config`. `RIDB_SSH_NO_CONFIG=1` adds
 `-F /dev/null` to prove it.
 
-**What `ssh = "local"` means.** It marks the machine you run `build.sh` on: commands for it run
-directly, without SSH. On a remote machine that reads the synced config, `"local"` falls back to
-the bare `host` address. So `make stop STATION=north` typed on machine B (north is on A) tries to
-SSH to A with B's own keys, and normally fails with a clear message. Run station commands from the
-control device or on the station's own machine.
+**What `ssh = "local"` means.** It marks the machine you run `build.sh` on: its commands run
+directly, without SSH. A remote machine reading the synced config treats `"local"` as the bare
+`host`. So `make stop STATION=north` typed on machine B (north is on A) tries SSH to A with B's own
+keys and normally fails with a clear message. Run station commands from the control device or on
+the station's own machine.
 
-### 4.3 Placement
+### 5.3 Placement
 
 Placement is derived from k, in file order, unless `[placement]` overrides it:
 
@@ -344,14 +308,13 @@ Placement is derived from k, in file order, unless `[placement]` overrides it:
 
 A fifth or later machine hosts nothing; `make describe` warns `machine E hosts nothing`.
 
-`[placement]` (optional) has the keys `central`, `north`, `south`, `reference`, each set to a
-machine name. Rules: the three stations must span at least two machines; the entry UI and the
-dashboard always run on central's machine.
+`[placement]` (optional) has the keys `central`, `north`, `south` and `reference`, each a machine
+name. The three stations must span at least two machines. The entry UI and the dashboard always
+run on central's machine.
 
-### 4.4 `[ports]` (optional)
+### 5.4 `[ports]` (optional)
 
-Host ports that each service publishes on its machine. Inside the containers PostgreSQL listens
-on 5432.
+Host ports that the services publish. Inside the containers PostgreSQL listens on 5432.
 
 | Key | Default |
 |---|---|
@@ -362,11 +325,13 @@ on 5432.
 | `entry` | 8001 |
 | `dash` | 8002 |
 
-Integers 1024–65535. Two services on the same machine may not share a port (the entry UI and
-dashboard count as being on central's machine). The same port on different machines is fine. If
-a port is taken by another program, preflight says so; change it here.
+Integers 1024–65535. Two services on the same machine may not share a port; the UIs count as
+being on central's machine. The same port on different machines is fine. If another program holds
+a port, preflight says so: change it here.
 
-### 4.5 Example: k = 2
+### 5.5 Example: k = 2 (`config/deploy.k2.example.toml`)
+
+The file contains exactly these settings, plus explanatory comments.
 
 ```toml
 [project]
@@ -374,7 +339,7 @@ size = "lab"            # mini | lab
 delay_ms = 30
 fdw_fetch_size = 1000
 
-[machines.A]            # central, north, reference, entry UI, dashboard
+[machines.A]            # central + north + reference + entry UI + dashboard
 host = "192.168.1.10"
 ssh  = "local"          # build.sh runs here
 dir  = "~/regional-insurance-db"
@@ -387,13 +352,15 @@ ssh_port      = 22
 dir           = "~/regional-insurance-db"
 ```
 
-### 4.6 Example: k = 3
+### 5.6 Example: k = 3 (`config/deploy.k3.example.toml`)
+
+The file contains exactly these settings, plus a comment header.
 
 ```toml
 [project]
 size = "lab"
 
-[machines.A]            # central, reference, entry UI, dashboard
+[machines.A]            # central + reference + entry UI + dashboard
 host = "192.168.1.10"
 ssh  = "local"
 
@@ -401,11 +368,14 @@ ssh  = "local"
 host          = "192.168.1.11"
 ssh           = "user@192.168.1.11"
 identity_file = "~/.ssh/id_ed25519"
+dir           = "~/regional-insurance-db"
 
 [machines.C]            # south
 host          = "192.168.1.12"
 ssh           = "user@192.168.1.12"
 identity_file = "~/.ssh/id_ed25519"
+ssh_port      = 22
+dir           = "~/regional-insurance-db"
 ```
 
 Optional sections, for either layout:
@@ -415,26 +385,27 @@ Optional sections, for either layout:
 reference = "B"         # move the reference to machine B
 
 [ports]
-central = 15433         # if 5433 is taken on machine A
+central = 15433         # if 5433 is taken on central's machine
 ```
 
-### 4.7 Other files and variables
+### 5.7 Other files and variables
 
 | Name | Meaning |
 |---|---|
-| `.env` | `PGPASSWORD=…`, the same password for every station. Not committed; `build.sh` creates it from `.env.example` if missing and syncs it to the other machines. PostgreSQL applies the password only when a data volume is first created, so change it before the first build or rebuild with `--reset` |
-| `DEPLOY=<file>` | Config used by every make target (default `deploy.toml`) |
-| `PGPASSWORD` | Overrides `.env` for `scripts/ridb.sh`, `ridb/config.py` and the tools container. It is also the password written into the Compose environment, so new containers get it. `scripts/outage_test.sh` reads `.env` only |
-| `.deploy/` | Generated per machine: `<machine>.env` for Compose and `self` (this checkout's machine name, written by sync). Not committed |
+| `.env` | `PGPASSWORD=…`, one password for all four databases. Not committed. `build.sh` creates it from `.env.example` when missing, and sync copies it to the other machines. PostgreSQL applies it only when a volume is first created, so change it before the first build or rebuild with `--reset` |
+| `DEPLOY=<file>` | Config for any make target (default `deploy.toml`) |
+| `SIZE=mini\|lab` | Dataset for `make data`, `load`, `loaded` (default `project.size`) |
+| `PGPASSWORD` | Overrides `.env` for `scripts/ridb.sh`, `ridb/config.py` and new containers. `scripts/outage_test.sh` reads `.env` only |
+| `.deploy/` | Generated, not committed: `<machine>.env` for Compose, `self` (this checkout's machine name, written by sync), `entry-mirror-queue.json` (entry UI replay queue) |
 
 ---
 
-## 5. Command reference
+## 6. Command reference
 
-"Runs on" says where the work happens. A target typed on the wrong machine forwards itself over
-SSH to the right one, using the config.
+"Runs on" says where the work happens. A target typed on another machine forwards itself over SSH
+to the right one, using the config.
 
-### 5.1 `build.sh`
+### 6.1 `build.sh`
 
 ```
 ./build.sh <config.toml> [--size mini|lab] [--skip-sync] [--reset]
@@ -443,299 +414,445 @@ SSH to the right one, using the config.
 | Argument | Effect |
 |---|---|
 | `<config.toml>` | Required. Copied to every other machine as `deploy.toml` |
-| `--size mini\|lab` | Dataset for this run; overrides `project.size` (used once `make data`/`load` exist) |
+| `--size mini\|lab` | Dataset for this run; overrides `project.size` |
 | `--skip-sync` | Skip step 3; the other machines keep their current copy |
-| `--reset` | Delete every station's containers and data volumes before starting, so the data is reloaded once `make load` exists. Asks nothing |
+| `--reset` | Delete every station's containers and data volumes first, so the data is generated and loaded again. Asks nothing |
 
-| Step | What it does | State |
-|---|---|---|
-| 1/6 resolve | Validate the config, print placement and SSH access. Exit 2 on any error | Available |
-| 2/6 preflight | Per machine: SSH in batch mode, `docker`, `docker compose`, `make`, `python3` ≥ 3.8, `tar`, ports free or owned by `ridb-*` containers | Available |
-| 3/6 sync | `tar` over SSH to every machine that is not this device; writes the config as `deploy.toml` and the machine name as `.deploy/self` | Available |
-| 4/6 start | `make up MACHINE=<m>` on each machine, waiting for a real `SELECT 1` on each station's LAN address (up to 120 s), then `make ping` and `make probe` | Available |
-| 5/6 data, load, link, check | Runs each target on central's machine if implemented, else prints `not implemented yet, skipped`. On a rerun, data and load will be skipped when a complete load of the same size exists | Targets planned; skip planned (phase 4) |
-| 6/6 entry UI and dashboard | Same, for `entry` and `dash`, then prints the URLs | Targets planned |
+| Step | What it does |
+|---|---|
+| 1/6 resolve | Validate the config, print placement, SSH access, dataset and the control device. Exit 2 on any error |
+| 2/6 preflight | Per machine: SSH in batch mode, `docker`, `docker compose`, `make`, `python3` ≥ 3.8, `tar`, ports free or owned by `ridb-*` containers |
+| 3/6 sync | `tar` over SSH to every machine that is not this device. Each top-level entry of the archive replaces the remote one, so stale files inside `ridb/`, `scripts/`, … disappear. The remote `data/`, `results/`, `.deploy/` and `deploy.toml` are kept; then the config is written as `deploy.toml` and the machine name as `.deploy/self` |
+| 4/6 start | `make up MACHINE=<m>` on each machine (with `--reset`: `reset` first), waiting for a real `SELECT 1` on each station's LAN address (up to 120 s), then `make ping` and `make probe` |
+| 5/6 data, load, link, check | On central's machine. If `make loaded` reports a complete load of the requested size (and no `--reset`): skip data and load, keep the data; if only `data/<size>/` is missing, run `make data` but still skip load; if the stamps cannot be read, stop. Otherwise `make data`, `make load`. Then always `make link` and `make check` |
+| 6/6 entry UI, dashboard | `make entry`, `make dash`, then print the station map and both URLs |
 
-Exit code 0 on success, 2 on bad arguments or a config error, non-zero on a preflight or start-up failure.
+Exit code: 0 on success; 2 on bad arguments or a config error; non-zero when a step fails (the
+first failing step stops the build).
 
-### 5.2 Make targets
+### 6.2 Make targets
 
-Use `DEPLOY=<file>` with any target to pick another config. `make help` prints the list.
+`DEPLOY=<file>` picks another config for any target. `make help` prints the list.
 
-| Target | What it does | Runs on | Changes data | State |
-|---|---|---|---|---|
-| `make all` | `./build.sh $(DEPLOY)` | Control device | Keeps data. Skipping data/load when a complete load of the same size exists is planned (phase 4) | Available |
-| `make up [MACHINE=X]` | Build the images (cached after the first time), start the services placed on X, wait for `SELECT 1`. Without `MACHINE`: this device's machine | Machine X | No | Available |
-| `make down [MACHINE=X]` | Stop and remove containers, keep volumes. Without `MACHINE`: every machine | Each machine | No | Available |
-| `make reset [MACHINE=X]` | Like `down`, and **delete the data volumes** | Each machine | **Yes, deletes all data** | Available |
-| `make stop STATION=s` | Stop one station (`central`, `north`, `south`, `reference`); for D8 | The station's machine | No | Available |
-| `make start STATION=s` | Start it again without recreating it, wait for `SELECT 1` | The station's machine | No | Available |
-| `make ps [MACHINE=X]` | `docker compose ps` per machine | Each machine | No | Available |
-| `make ping` | `SELECT 1` to every station's LAN address from central's host, from inside central, and from the tools container. Non-zero exit on any failure | Central's machine | No | Available |
-| `make probe` | Minimal FDW link: table `ridb_probe.whoami` on north and south, servers `probe_north`/`probe_south` on central, then one row from each through FDW | Central's machine | Recreates only the `ridb_probe` diagnostic objects and `probe_*` servers | Available |
-| `make describe` | Resolve and print placement and SSH access | Here | No | Available |
-| `make sync MACHINE=X` | Copy this checkout and the config to X | Control device | Overwrites code and `deploy.toml` on X; keeps X's `data/` and `results/` | Available |
-| `make help` | Print the target list | Here | No | Available |
-| `make data` | Run the instructor's generator, unchanged, in the tools container; output in `data/<size>/` | Central's machine | Writes CSV files | Planned (phase 1) |
-| `make load` | Load the reference, split the CSVs into fragments, load each station from empty | Central's machine | **Yes, always rebuilds every database from empty** | Planned (phase 1) |
-| `make link` | Build the FDW servers, foreign tables and `all_<table>` views on central. Idempotent | Central's machine | Recreates coordinator objects | Planned (phase 1) |
-| `make check` | Verify fragmentation, keys, replicas, JSONB, counts and queries. Exit non-zero on any failure | Central's machine | No | Planned (phases 1–2) |
-| `make delay-on` / `make delay-off` | Add or remove the `tc netem` delay inside the central container | Central's machine | No | Planned (phase 2) |
-| `make bench` | Measure Q1–Q3 with and without delay, write `results/` | Central's machine | Writes `results/` | Planned (phase 2) |
-| `make entry` / `make dash` | Start the entry UI / dashboard containers | Central's machine | Entry UI writes rows | Planned (phase 3) |
+| Target | What it does | Runs on | Changes data |
+|---|---|---|---|
+| `make all` | `./build.sh $(DEPLOY)` | Control device | Loads only if no complete load of the requested size exists |
+| `make up [MACHINE=X]` | Build images (cached), start the services placed on X, wait for `SELECT 1`. Default: this device's machine | Machine X | No |
+| `make down [MACHINE=X]` | Stop and remove containers, keep volumes; removes the delay first. Default: every machine | Each machine | No |
+| `make reset [MACHINE=X]` | Like `down`, and **delete the data volumes** | Each machine | **Yes, deletes all data** |
+| `make stop STATION=s` | Stop one of `central`, `north`, `south`, `reference` (D8) | The station's machine | No |
+| `make start STATION=s` | Start it again, wait for `SELECT 1` | The station's machine | No |
+| `make ps [MACHINE=X]` | `docker compose ps` per machine, including the UI containers | Each machine | No |
+| `make ping` | `SELECT 1` to every station's LAN address from central's host, from inside central and from the tools container | Central's machine | No |
+| `make probe` | Transport check: table `ridb_probe.whoami` on north and south, servers `probe_north`/`probe_south` on central, one row from each through FDW | Central's machine | Only the `ridb_probe` objects |
+| `make describe` | Resolve and print the placement and SSH access | Here | No |
+| `make sync MACHINE=X` | Copy this checkout and the config to X | Control device | Replaces code and `deploy.toml` on X; keeps X's `data/`, `results/` |
+| `make data [SIZE=…]` | Run the instructor's generator unchanged (SHA-256 checked) in the tools container → `data/<size>/` | Central's machine | Rewrites `data/<size>/` |
+| `make load [SIZE=…]` | Split the CSVs into fragments, rebuild the reference and the three stations from empty, print counts next to `summary.json` | Central's machine | **Yes, always reloads from empty** |
+| `make loaded [SIZE=…]` | Exit 0 if all four databases carry the same load stamp of that size and `data/<size>/` exists; otherwise prints the reason (used by `build.sh`) | Central's machine | No |
+| `make link` | FDW servers, foreign schemas `north`/`south`, declared region `CHECK`s, `all_<table>` views on central. Idempotent | Central's machine | Recreates coordinator objects |
+| `make check [GROUP=name]` | Section 9. Exit non-zero on any failure | Central's machine | No |
+| `make query Q=…` | Run Q1–Q5 and compare with the reference (section 8) | Central's machine | No |
+| `make delay-on` / `make delay-off` | Add or remove the `tc netem` delay inside the central container (section 10) | Central's machine | No |
+| `make delay-status` | Delay state, the `tc` setup and a round-trip probe | Central's machine | No |
+| `make bench` | Section 10: writes `results/` | Central's machine | Writes `results/` |
+| `make entry` / `make dash` | (Re)create the entry UI / dashboard container, wait for `/healthz` | Central's machine | The entry UI writes rows when used |
+| `make help` | Print the target list | Here | No |
 
-`make implemented T=<target>` is used internally by `build.sh`: exit 0 if the target is
-implemented.
+`make implemented T=<target>` is internal: `build.sh` uses it to run only implemented targets.
 
-### 5.3 Lower-level helpers (available)
+### 6.3 Helpers and tests
 
 | Command | Purpose |
 |---|---|
 | `scripts/ridb.sh help` | List every helper command |
-| `scripts/ridb.sh sql <station> [psql args]` | `psql` to a station's LAN address, e.g. `scripts/ridb.sh sql central -c "SELECT 1"` |
-| `scripts/ridb.sh tools <cmd…>` | Run a command in the Python 3.12 tools container on this machine |
+| `scripts/ridb.sh sql <station> [psql args]` | `psql` to a station's LAN address, e.g. `scripts/ridb.sh sql north -c "SELECT count(*) FROM claim"` |
+| `scripts/ridb.sh tools <cmd…>` | Run a command in the tools container on this machine |
 | `scripts/ridb.sh on <machine> <cmd…>`, `on-central <cmd…>` | Run a command in a machine's checkout, here or over SSH |
-| `scripts/ridb.sh preflight <machine>` | Run only the preflight checks |
-| `scripts/outage_test.sh [north\|south]` | On central's machine, after `make probe`: keep one session open, query through FDW, stop the station, query again (must fail), start it, query again (must succeed without relinking) |
-| `bash tests/config/run.sh [python]` | Resolve every config in `tests/config/` and print each one's exit code and message. Expect `exit=2` for every `bad_*` and `exit=0` for every `ok_*`. The script itself always exits 0, so read its output |
+| `scripts/ridb.sh preflight <machine>` | Only the preflight checks |
+| `python3 scripts/demo.py d7\|d8\|kinds\|rollback\|refdown` | Demo driver over the entry UI's HTTP API, timed against the dashboard (section 12). Python ≥ 3.8, standard library |
+| `scripts/outage_test.sh [north\|south]` | On central's machine: one open session queries through FDW, the station is stopped (query fails), started (query works again without relinking) |
+| `bash tests/t2_negative.sh` | On central's machine: statements the stations must reject, tampering `make check` must detect; ends with `NEGATIVE TESTS PASSED` |
+| `bash tests/config/run.sh [python]` | Resolve every config in `tests/config/`: expect `exit=2` for the 19 `bad_*` and `exit=0` for the 9 `ok_*`. The script itself always exits 0 |
 
 ---
 
-## 6. Data
+## 7. Data
 
-- **Generator.** `datagen/de05_insurance/generate.py`, the instructor's file, committed
-  unchanged. SHA-256 `88e5aa32fba2d9a0a09d0b8f059d59ff9d8962fc56ef04e222c9675363c1fd77`. It must
-  never be edited. Seed **846051** is fixed inside it, so every machine produces the same data.
-- It needs Python ≥ 3.11, so the project runs it in the `python:3.12` tools container (planned
-  `make data`). By hand: `python3 generate.py --size mini` inside `datagen/de05_insurance/`
-  writes to `output/mini/` there (see [datagen/README.md](datagen/README.md)).
-- **Output.** One CSV per table with a header row, and `summary.json` with row counts per table,
-  per region, cross-region and per claim type.
+- **Generator.** `datagen/de05_insurance/generate.py`, the instructor's file, committed unchanged,
+  SHA-256 `88e5aa32fba2d9a0a09d0b8f059d59ff9d8962fc56ef04e222c9675363c1fd77`. `make data` checks
+  this hash before running it. The seed **846051** is fixed inside the file, so every run gives the
+  same data. It needs Python ≥ 3.11, so it runs in the tools container.
+- **Output.** `data/<size>/<table>.csv` (header row) and `summary.json` with row counts per table,
+  per region, cross-region and per claim type. `data/` is not committed.
 
 | Size | `plan` | `office` | `policyholder` | `policy` | `claim` | Use |
 |---|---:|---:|---:|---:|---:|---|
 | `mini` | 6 | 6 | 12 | 24 | 36 | Inspection, fast tests |
 | `lab` | 25 | 30 | 20,000 | 40,000 | 60,000 | Measurement and demo |
 
-Generator parameters: holders by region north 40%, central 17%, south 43%; claim types motor
-45%, health 35%, property 20%; 7% of claims filed at an office in another region; claim dates
-from 2025-01-01 to 2026-06-30; policy start dates from 2024-01-01 to 2026-03-31 (so Q1 and Q2
-must filter out policies that start in 2024 or 2026).
+Generator parameters: holders by region north 40 %, central 17 %, south 43 %; claim types motor
+45 %, health 35 %, property 20 %; 7 % of claims filed at an office of another region; claim dates
+from 2025-01-01 to 2026-06-30; policy start dates from 2024-01-01 to 2026-03-31.
 
-**Loading and splitting (planned, phase 1; plan section 3).** `make load` loads the reference
-from the original CSVs with `COPY … WITH (FORMAT csv, HEADER true)`. It then splits the CSVs by
-the parent chain (holder → policy → claim → detail rows) into
-`data/<size>/fragments/<station>/` and loads each station: schema, station constraints,
-catalogs, fragments, sequences, `ANALYZE`. Every run starts from empty, so a second run gives the
-same state. It prints fragment counts next to `summary.json` and fails on any mismatch, an
-unknown region or a missing parent.
+**Loading (`make load`).**
+
+1. Split the CSVs by the parent chain (holder → policy → claim → detail rows) into
+   `data/<size>/fragments/<station>/`. An unknown region or a missing parent stops the load before
+   any database is touched.
+2. Rebuild each database from empty in one transaction: drop the ten tables, apply
+   `sql/schema_central.sql`; on a station also `sql/station_constraints.sql` (before the rows, so
+   every row is validated). Then `COPY … WITH (FORMAT csv, HEADER true)`: the reference gets the
+   original CSVs, a station both catalogs and its fragments. Stations then get their key
+   sequences (`sql/station_sequences.sql`). `ANALYZE`.
+3. Stamp each database (`COMMENT ON DATABASE`: size, load id, time) in the same transaction.
+4. Count every table on every database and print it next to `summary.json`; exit 1 on any
+   mismatch.
+
+Lab result: `policyholder` 7,934 / 3,389 / 8,677 (north / central / south) = 20,000;
+`claim` 23,796 / 10,311 / 25,893 = 60,000; cross-region claims 1,695 + 714 + 1,855 = 4,264, as in
+`summary.json`. Loading `lab` takes about 5 s.
+
+**Reconciliation with `summary.json`.** `make load` compares its counts at load time. `make check`
+group "Baseline counts" compares again at any later time, counting only rows with generator IDs
+(up to the generator's maximum key), so it stays exact after the entry UI adds rows.
 
 ---
 
-## 7. Queries Q1–Q5
+## 8. Queries Q1–Q5
 
-Planned, phase 2 (plan section 1.5). The brief does not define "year 2025" for a policy or a
-claim. **Group convention:** a policy belongs to 2025 if its `start_date` is in
-[2025-01-01, 2026-01-01); a claim if its `claim_date` is. The same definition is used for the
-reference and the distributed queries.
+**Group convention for "year 2025".** The brief does not define it. We use: a policy belongs to
+2025 if its `start_date` is in [2025-01-01, 2026-01-01); a claim if its `claim_date` is. The same
+definition is used in the reference and the distributed queries.
 
 | Query | Definition | Runs on |
 |---|---|---|
-| Q1 | Sum of `premium` per plan for `north` holders, policies starting in 2025 | `north` directly, with no `Foreign Scan`. A coordinator version exists only for comparison |
-| Q2 | Per holder region: approved claim `amount` in 2025 divided by `premium` of policies starting in 2025. The two sums are computed separately, then joined. NULL when the premium sum is zero | `central`, through the `all_*` views (touches all three stations) |
-| Q3 | Claims filed at one southern office in one month, with the holder's `home_region` | `central` (touches all three stations, because cross-region claims are stored with their policy) |
-| Q4 | Health claims with `detail->>'days_inpatient' >= 5` and a sum of `items[].cost` above 20,000,000 VND, from `jsonb` | `central` |
+| Q1 | Sum of `premium` per plan for `north` holders, policies starting in 2025 | `north` directly, no `Foreign Scan`. `ON=central` runs a coordinator version for comparison |
+| Q2 | Per holder region: approved claim `amount` in 2025 divided by `premium` of policies starting in 2025; the two sums are computed separately and joined; NULL if the premium sum is 0 | `central`, through `all_*` (touches all three stations) |
+| Q3 | Claims filed at one southern office in one month, with the holder's `home_region` and a `cross_region` flag | `central` (touches all three stations) |
+| Q4 | Health claims with `days_inpatient ≥ 5` and a sum of `items[].cost` above 20,000,000 VND, from `jsonb`. The days test is written as `detail @@ '$.days_inpatient >= 5'` so that postgres_fdw can push it down | `central` |
 | Q5 | The same result from `claim_health` and `claim_health_item` | `central` |
 
-Q3 parameters follow a fixed rule on the `lab` data: the southern office and month with the most
-cross-region claims, ties broken by lowest `office_id`, then earliest month. They are printed,
-saved in `results/`, and can be overridden for the demo (`Q3_OFFICE`, `Q3_MONTH`).
+Each query is one SQL template in `sql/queries/`, rendered against plain table names (reference,
+Q1 on north) or `all_<table>` (coordinator), so the two versions cannot drift apart.
 
-Each query is one SQL template, rendered against plain table names (reference, Q1 on north) and
-against `all_<table>` (coordinator), so the two versions cannot drift apart.
+**Q3 parameters.** A fixed rule on the generator rows: the southern office and month with the most
+cross-region claims; ties go to the lowest `office_id`, then the earliest month. On lab: office 27
+(Văn phòng Miền Nam 9), 2025-01, 135 claims, 14 cross-region (`results/q3_params.json`). Override
+with `OFFICE=<id> MONTH=YYYY-MM`.
+
+**Running a query.**
+
+```sh
+make query Q=1 EXPLAIN=1     # Q1 on north with its plan: "stations touched: north; Foreign Scan nodes: 0"
+make query Q=2
+make query Q=3 EXPLAIN=1     # also shows, per row, the station that stores the claim
+make query Q=4,5             # both, plus "Q4 claim IDs = Q5 claim IDs: YES (3690 vs 3690)"
+make query Q=all
+make query Q=3 OFFICE=20 MONTH=2025-06     # another southern office and month
+make query Q=1 ON=central     # the coordinator version of Q1, for comparison
+```
+
+Options: `ON=<station>` (run elsewhere, `reference` included), `EXPLAIN=1`, `ANALYZE=1`, `SQL=1`
+(print the rendered SQL). Every run reads the same template from the reference and prints
+`reference: IDENTICAL (…)` or the differing rows; the exit code is non-zero on any difference or
+error.
+
+Lab results: Q1 25 rows; Q2 3 rows (claim ratio central 10.179222, north 9.652535, south
+9.806620); Q3 135 rows; Q4 and Q5 3,690 rows each, with identical claim IDs.
 
 ---
 
-## 8. Verification, measurement, entry UI and dashboard
+## 9. Verification (`make check`)
 
-All planned. Details in the plan sections named in each heading.
+Runs from the tools container on central's machine. Each database is read on its own LAN address.
+Exit 0 only if every check passes. The "Reachability" group always runs first; if a database or a
+foreign server does not answer, the run stops there with `check FAILED: not every database is
+reachable`. `GROUP=<name>` runs one group. On lab it takes about 7 s.
 
-### 8.1 `make check` (phases 1–2, plan section 4)
+| Group | Checks | What it proves |
+|---|---:|---|
+| Reachability | 6 | The four databases answer; central reaches north and south through `postgres_fdw` |
+| Load stamp | 2 | All four databases hold the same load; `summary.json` of that size is present |
+| Schema and constraints | 15 | Exactly the ten tables with the reference's column types; the schema's 10 PKs and 9 FKs on every database; fragment `CHECK`s present and validated; key sequences present; the JSONB `CHECK` identical on the three stations |
+| Completeness and reconstruction | 8 | For each fragmented table, `all_<table>` equals the reference as a multiset of full rows (md5 of each row) |
+| Disjointness | 8 | No primary key value is in two fragments |
+| Placement | 6 | Every holder is on its region's station; every policy, claim and detail row has its parent on the same station |
+| Global PK and FK | 17 | Every PK is unique across the system; every FK resolves through `all_*` and the catalogs |
+| Catalog replicas | 6 | `plan` and `office` on every station equal the reference |
+| JSONB consistency | 18 | Per station: exactly the subtype row that matches `claim_type`; scalar fields agree; `parts[]` = `claim_motor_part`; `items[]` = `claim_health_item` |
+| Baseline counts | 14 | Generator rows match `summary.json` per table, per region, cross-region and per claim type |
+| Sequences | 12 | Each station's sequences use step 3, its own residue, and start above the generator maximum |
+| Queries | 15 | Q1 on north = reference with no `Foreign Scan`; Q1–Q5 on central = reference; Q4 IDs = Q5 IDs; Q2's sums against an independent query and per-station sums; each Q3 row stored on exactly one station, some outside south |
+| **Total** | **127** | |
 
-Exits non-zero if any check fails or any station is unreachable.
+Because the entry UI replays every committed write into the reference, `make check` stays exact
+after new rows are added (verified after D7 and D8: 127 passed). `bash tests/t2_negative.sh`
+shows the other direction: wrong-region holders, orphan rows, each kind of invalid JSONB and
+duplicate keys are rejected by the constraints, and tampering is reported by `make check`.
 
-| Group | What it proves |
+---
+
+## 10. Measurement (`make bench`) and the 30 ms delay
+
+**Method** (plan section 6, the brief's rule). Sequence: delay off, measure; delay on, measure;
+delay off. Each (query, client station) pair gets a new connection and runs 5 times; the first run
+is discarded; the median of runs 2–5 is reported. Times are client wall times of execute + fetch,
+from the tools container on central's machine. If the run fails or is interrupted, the delay is
+switched off and the published files stay unchanged (results are staged in `results/.bench/`).
+A lab run takes about 75 s.
+
+| Output | Content |
 |---|---|
-| Completeness and reconstruction | For each of the 8 fragmented tables, `all_<table>` equals the reference table as a multiset of full rows |
-| Disjointness | No primary key value is in more than one fragment |
-| Placement | Every holder is on its region's station; every policy, claim and detail row has its parent on the same station |
-| Global keys | Primary keys are unique system-wide; every foreign key resolves through `all_*` and the catalogs |
-| Catalog replicas | `plan` and `office` on each station equal the reference |
-| JSONB consistency | Exactly the subtype row that matches `claim_type` exists; scalar fields agree; `parts[]` equals `claim_motor_part`; `items[]` equals `claim_health_item` |
-| Baseline counts | Rows with generator IDs match `summary.json`, per table, per region and cross-region |
-| Queries | Q1 on north equals Q1 on the reference, with no `Foreign Scan` in its plan; Q2–Q5 on central equal the reference; Q4 and Q5 return the same claim IDs |
+| `results/results.csv` | 16 rows: Q1@north, Q1@central, Q2–Q5@central and two FDW probes, each with and without delay; five raw timings, median, rows, parameters, `fdw_fetch_size`, load id |
+| `results/explain/` | 18 files: `EXPLAIN (VERBOSE)` of Q1 on north and Q1–Q5 on central, and `EXPLAIN (ANALYZE, VERBOSE)` of each with delay off and on |
+| `results/metrics.json` | N1 fragment counts, N2 stations touched and remote SQL per query, N3 deltas and round-trip estimates, N4 cross-region rates and the 30 % prediction, N5 `jsonb` versus relational sizes with and without GIN |
+| `results/q3_params.json` | The Q3 office and month |
+| `results/delay-probe-off.txt`, `results/delay-probe-on.txt` | The `make delay-status` probe in each mode |
 
-The entry UI replays each committed write into the reference, so `make check` stays exact after
-new rows are added.
+Measured medians (lab, k = 2, `results/results.csv`):
 
-### 8.2 `make bench` (phase 2, plan section 6)
+| Query @ client | Delay off (ms) | Delay on (ms) | Increase / 30 ms | Estimated round trips to south |
+|---|---:|---:|---:|---:|
+| Q1 @ north | 6.6 | 6.4 | 0.0 | 0 |
+| Q1 @ central | 71.7 | 447.5 | 12.5 | 12 |
+| Q2 @ central | 581.8 | 2,666.7 | 69.5 | 69 |
+| Q3 @ central | 124.5 | 1,203.4 | 36.0 | 36 |
+| Q4 @ central | 144.7 | 380.9 | 7.9 | 8 |
+| Q5 @ central | 120.2 | 1,147.4 | 34.2 | 33 |
 
-- Order: delay off, measure; delay on, measure; delay off.
-- Each query runs 5 times on one open connection. The first run is discarded; the median of the
-  other four is reported.
-- Output:
+The increase is one delay per round trip to the station on the other machine. The explanation,
+and N1, N2, N4 and N5, are in [docs/RESULTS_NOTES.md](docs/RESULTS_NOTES.md).
 
-| File | Content |
+**How the delay works.** `make delay-on` installs, **inside the central container**, a `prio`
+qdisc whose fourth band has `netem delay <delay_ms>ms`, plus a `u32` filter that sends only packets
+whose destination is the host of a station on another machine to that band (k = 2: machine B;
+k = 3: machines B and C). The station image includes `iproute2`, and the containers have
+`NET_ADMIN`.
+
+| Delayed | Not delayed |
 |---|---|
-| `results/results.csv` | Query, client station, dataset, delay mode, five raw timings, median, row count, parameters |
-| `results/explain/` | `EXPLAIN (VERBOSE)` of Q1 on north and Q1–Q5 on central |
-| `results/metrics.json` | N1 fragment counts, N2 stations touched and remote SQL per query, N4 cross-region rate, N5 `jsonb` versus relational sizes, with and without a GIN index |
+| Packets from the coordinator (central's `postgres_fdw`) to stations on other machines. One-way, so each request/response round trip gains `delay_ms` | Central to a station on its own machine (`north` at k = 2) |
+| | Q1, which runs on `north` from the tools container, not from central |
+| | Everything outside the central container: SSH, host traffic, the entry UI's writes and the dashboard's reads (their own containers) |
 
-### 8.3 The 30 ms delay (phase 2, plan section 2.5)
-
-- `make delay-on` adds a `tc netem` qdisc of `delay_ms` (default 30) **inside the central
-  container**, with a filter that matches only the addresses of other machines. The station image
-  includes `iproute2`, and the containers have `NET_ADMIN` for this.
-- Delayed: traffic from the coordinator to stations on other machines. Not delayed: stations on
-  central's own machine, SSH, the dashboard, and Q1, which runs on `north` directly.
-- The delay applies to packets leaving central, so each request/response round trip gains about
-  30 ms. The bench records an FDW probe per remote server in both modes as evidence.
-- `make delay-off` removes the qdisc. `make down` also clears it, because the container is removed.
-
-### 8.4 Entry UI (phase 3, plan section 5.1)
-
-- Forms for a new policyholder, policy and claim; choosing a claim type shows that type's fields.
-- A holder goes to the station of its `home_region`; a policy or claim goes to the station that
-  holds its parent, found by asking each station directly.
-- A claim, its `detail`, its subtype row and its child rows are written in one transaction on the
-  owner station. The result names the station, machine and address, and flags a cross-region
-  claim.
-- An unreachable target gives an error. A write is never redirected to another station. If a
-  station that might hold the parent is down, the write is refused.
-- "Add N random rows" creates claims on random existing policies, about 7% cross-region; rows
-  for an unreachable station are reported as failed.
-
-### 8.5 Dashboard (phase 3, plan section 5.2)
-
-- One tile per station: machine, address, green or red, row count of all ten tables. Each tile is
-  read by its own poller with a direct connection (not through `postgres_fdw`), a 1 s connect
-  timeout and a statement timeout, so a dead station cannot stall the others.
-- Summary: per table, the sum of the fragments against the reference; shown as incomplete, not as
-  a number, while a station is down.
-- Event log: new rows, connection lost, connection restored. The page refreshes every second.
+Measured with `make delay-status` (`results/delay-probe-on.txt`): a direct `SELECT 1` from the
+central container to south takes 30.5 ms, the same from machine A's host 0.5 ms; the trivial FDW
+probe to south takes 152.8 ms (5 round trips). `make delay-off` removes the qdisc and says whether
+one was there; `make down` and `make bench` also remove it. Side effect: replies from central to a
+client on machine B would also be delayed; no project component makes such a connection.
 
 ---
 
-## 9. Demo map D1–D8
+## 11. Entry UI and dashboard
 
-Commands for k = 2. The full runbook with expected output is planned (phase 4).
+Both run in the tools image on central's machine. `make entry` / `make dash` recreate the container
+(so it runs the current code) and wait until `http://<central host>:<port>/healthz` answers.
 
-| Demo | Command | Runnable today |
-|---|---|---|
-| D1 Build on ≥ 2 machines | `make all` (or `./build.sh deploy.toml --reset` for a clean start), then `make ps` and the dashboard | Partly: the four PostgreSQL instances start on two machines and `make ping`/`make probe` pass. Loading, counts and tiles are planned |
-| D2 Fragmentation and keys | `make check` | No (phase 1) |
-| D3 Q1, Q2 against the reference, Q1 without `Foreign Scan` | Query command and `make check` | No (phase 2) |
-| D4 Q3 and the stations it touches | Query command with `EXPLAIN (VERBOSE)` | No (phase 2) |
-| D5 Q4 equals Q5 | Query command, `make check` | No (phase 2) |
-| D6 Delay | `make delay-on`, rerun Q1–Q3, `make delay-off`; `make bench` for the numbers | No (phase 2) |
-| D7 Inserts | Entry UI at `http://<central host>:8001/`, dashboard at `:8002/` | No (phase 3) |
-| D8 Station outage | `make stop STATION=south`, observe, `make start STATION=south` | Partly: stop and start work from the control device, and `scripts/outage_test.sh south` shows a FDW query failing in about 5 s and recovering on the same session. Tiles, entry errors and Q1/Q2 behaviour are planned |
+### Entry UI — `http://<central host>:8001/`
 
-For k = 3, D8 also stops `south` (machine C), so that Q1 on `north` keeps working.
+- **Forms:** new policyholder, new policy for a holder, new claim for a policy, "add N random
+  rows". Choosing a claim type shows only that type's fields. The claim office and date are
+  prefilled with the Q3 office and month, so a new cross-region claim shows up in Q3.
+- **JSON API** (same rules, used by `scripts/demo.py`): `POST /api/holder`, `/api/policy`,
+  `/api/claim`, `/api/random`; `GET /api/catalog`, `/api/sample`, `/api/policy-info`,
+  `/api/status`, `/api/config`, `/healthz`. HTTP 200 = written; 400/404/422 = invalid or rolled
+  back; 503 = station unreachable.
+- **Routing.** A holder goes to the station of its `home_region`. A policy or claim goes to the
+  station that holds its parent, found by asking all three stations directly and in parallel
+  (connect timeout 2 s). Parent on no station and all stations up: 404. Parent on no reachable
+  station and a station down: **refused (503)**, because the parent may be there.
+- **Writes.** The key comes from the station's sequence (`nextval`). A claim, its `detail` JSON, its
+  subtype row and its child rows are built from one validated input and written in **one
+  transaction** on the owner station. A claim's type must match its policy's plan line.
+- **Result message:** station, machine and address, rows written, and `CROSS-REGION` when the office
+  region differs from the holder's region.
+- **Failures.** An unreachable target gives an error and **nothing is redirected** to another
+  station. A forced detail-row error (`force_fail`) rolls back the whole claim; no header is left.
+  If the connection drops during COMMIT, the UI reports committed, not committed or unknown after
+  checking the key, and never retries blindly.
+- **Random N:** claims on random existing policies, stations by the generator's weights
+  (40/17/43 %), about 7 % cross-region (D7 run: 11 of 100). Rows for an unreachable station are
+  reported as failed, one line per station.
+- **Reference replay.** After the station commits, the same INSERTs are replayed into the
+  reference. If the reference is down, they queue in `.deploy/entry-mirror-queue.json` (kept
+  across restarts) and are replayed in order when it is back.
+
+### Dashboard — `http://<central host>:8002/`
+
+- One poller thread per station and one for the reference, each with its **own direct
+  connection** to the LAN address (not through `postgres_fdw`): connect timeout 1 s, statement
+  timeout 1.5 s, `tcp_user_timeout` 1.5 s, polling every 0.5 s. A dead station cannot stall the
+  others. The page fetches `/api/state` every second.
+- **Tiles:** station, machine, address, green/red, row counts of all ten tables.
+- **Summary:** per table, the sum of the fragments against the reference (`=`), or each replica
+  against it. While a station is down the total shows `incomplete`, not a number. Right after a
+  write a row can be `settling` for up to 1.5 s before it would be reported as differing.
+- **Event log:** new rows (from count changes), connection lost, connection restored.
+
+Measured (D7 and D8 runs, k = 2): a new row shows on its tile within about 0.5 s after the
+request started, plus up to 1 s of page refresh. A stopped station turns red 0.9 s after `make stop`
+starts and green again 1.5 s after `make start` starts.
 
 ---
 
-## 10. Repository layout
+## 12. Demo map D1–D8
 
-Committed files, plus this README pair.
+Full commands with expected output: [docs/RUNBOOK.md](docs/RUNBOOK.md). All commands run on the
+control device (machine A). A timed walk of all D1–D8 commands took 102.5 s of command time.
 
-| Path | Contents |
+| Demo | Commands |
 |---|---|
-| `README.md`, `README.vi.md` | This file, in English and Vietnamese |
-| `docs/DESIGN_AND_PLAN.md`, `docs/DESIGN_AND_PLAN.vi.md` | Design and implementation plan (authoritative) |
-| `build.sh` | One-command build from a config (section 5.1) |
-| `Makefile` | Make targets (section 5.2) |
-| `deploy.toml` | The group's test config (k = 2). Replace it with yours |
-| `config/deploy.k2.example.toml` | Example config, two machines |
-| `config/deploy.k3.example.toml` | Example config, three machines |
-| `.env.example` | Template for `.env` (database password) |
-| `.gitignore` | Ignores `.env`, `.deploy/`, `data/`, generator output, caches |
-| `docker-compose.yml` | One compose file for all machines; one bridge network per service |
-| `docker/station.Dockerfile` | `ridb-station:18`: `postgres:18` plus `iproute2` |
-| `docker/tools.Dockerfile` | `ridb-tools:1`: `python:3.12-slim` plus `psycopg` 3.2 and `flask` 3.1 |
-| `ridb/config.py` | Config resolver and validator (host and container) |
-| `ridb/ping.py` | `SELECT 1` to every station from the tools container |
-| `ridb/__init__.py` | Package marker |
-| `scripts/ridb.sh` | Host-side dispatcher: local or SSH, compose, readiness, ping, probe, sync, preflight |
-| `scripts/preflight.sh` | Per-machine checks; runs locally or through SSH without a checkout |
-| `scripts/outage_test.sh` | Stop/start test on one open FDW session |
-| `datagen/README.md` | Instructor's notes on the generators (Vietnamese) |
-| `datagen/de05_insurance/generate.py` | Instructor's generator for Topic 5. Never modified |
-| `tests/config/*.toml` | Resolver test configs: `bad_*` (must be rejected), `ok_*` (must resolve) |
-| `tests/config/run.sh` | Runs the resolver on every test config |
+| D1 Build on ≥ 2 machines | `make all` (clean: `./build.sh deploy.toml --reset`), `make ps`, dashboard |
+| D2 Fragmentation and keys | `make check` |
+| D3 Q1, Q2 = reference; Q1 without `Foreign Scan` | `make query Q=1 EXPLAIN=1`, `make query Q=2` |
+| D4 Q3 and the stations it touches | `make query Q=3 EXPLAIN=1`, and `make query Q=3 ON=south` (misses 14 rows) |
+| D5 Q4 = Q5 | `make query Q=4,5` |
+| D6 Delay | `make delay-on`, `make query Q=1`, `Q=2`, `Q=3`, `make delay-off`; numbers from `make bench` |
+| D7 Inserts | Entry UI by hand, or `python3 scripts/demo.py d7`; then `make query Q=3`, `make check` |
+| D8 Station outage | `python3 scripts/demo.py d8 --station south`; meanwhile `make query Q=1` (works), `make query Q=2` (fails) |
 
-Planned, created by later phases: schema SQL files (`schema_central.sql`,
-`station_constraints.sql`), Python modules for load, check, queries, bench, entry UI
-(`ridb.entry_app`) and dashboard (`ridb.dash_app`), `data/<size>/` (generated, not committed),
-`results/`, and `docs/RUNBOOK.md`.
+For D8, stop `south` at k = 2 (machine B) and at k = 3 (machine C): `north` must stay up so that Q1
+keeps working.
 
 ---
 
-## 11. Troubleshooting
+## 13. Repository layout
 
-Problems met while building and testing phase 0, with the fix.
+```
+.
+├── README.md, README.vi.md          this file, English and Vietnamese
+├── build.sh                         one-command build from a config (section 6.1)
+├── Makefile                         make targets (section 6.2)
+├── deploy.toml                      the group's test config (k = 2); replace with yours
+├── config/
+│   ├── deploy.k2.example.toml       example config, two machines
+│   └── deploy.k3.example.toml       example config, three machines
+├── .env.example                     template for .env (database password)
+├── .gitignore                       ignores .env, .deploy/, data/, results/.bench/, caches
+├── docker-compose.yml               one compose file for every machine; one network per service
+├── docker/
+│   ├── station.Dockerfile           ridb-station:18 = postgres:18 + iproute2 (tc)
+│   └── tools.Dockerfile             ridb-tools:1 = python:3.12-slim + psycopg 3.2 + flask 3.1
+├── sql/
+│   ├── schema_central.sql           the ten tables of the centralized schema, PKs and FKs
+│   ├── station_constraints.sql      fragment CHECKs (region, NOT NULL parents, JSONB shape)
+│   ├── station_sequences.sql        per-station key sequences, INCREMENT 3
+│   └── queries/q1.sql … q5.sql      the five query templates
+├── ridb/
+│   ├── config.py                    config resolver and validator (host and container)
+│   ├── db.py                        connections, sizes, generator maxima
+│   ├── data.py                      make data: run the generator, check its SHA-256
+│   ├── load.py                      make load: split into fragments, rebuild the 4 databases
+│   ├── loaded.py                    make loaded: is a complete load in place?
+│   ├── link.py                      make link: FDW servers, foreign schemas, all_* views
+│   ├── check.py                     make check: runs the groups in ridb/checks/
+│   ├── checks/core.py               check groups for data, keys, replicas, JSONB, sequences
+│   ├── checks/queries.py            check group "Queries"
+│   ├── checks/__init__.py           group registry
+│   ├── queries.py                   query templates, Q3 rule, EXPLAIN summary
+│   ├── query.py                     make query
+│   ├── bench.py                     make bench: timings, EXPLAIN files, N1–N5
+│   ├── entry.py                     entry UI core: validation, routing, writes, replay
+│   ├── entry_app.py                 entry UI web app (Flask)
+│   ├── dash_app.py                  dashboard web app (Flask)
+│   ├── ping.py                      SELECT 1 to every station from the tools container
+│   └── __init__.py                  package marker
+├── scripts/
+│   ├── ridb.sh                      host dispatcher: local or SSH, compose, delay, sync, preflight
+│   ├── preflight.sh                 per-machine checks; runs locally or over SSH
+│   ├── demo.py                      D7/D8 demo driver over the entry UI API
+│   └── outage_test.sh               stop/start test on one open FDW session
+├── tests/
+│   ├── config/*.toml, run.sh        resolver tests: bad_* must fail, ok_* must resolve
+│   └── t2_negative.sh               negative tests for constraints and make check
+├── datagen/
+│   ├── README.md                    instructor's notes on the generators (Vietnamese)
+│   └── de05_insurance/generate.py   instructor's generator for Topic 5, never modified
+├── docs/
+│   ├── DESIGN_AND_PLAN.md, .vi.md   design and implementation plan
+│   ├── RUNBOOK.md                   D1–D8 commands, expected output, recovery
+│   └── RESULTS_NOTES.md             N1–N5 explained from results/
+├── results/                         make bench output (committed): results.csv, metrics.json,
+│                                    q3_params.json, delay-probe-*.txt, explain/
+├── data/                            generated by make data (not committed)
+└── .deploy/                         generated per machine (not committed)
+```
+
+---
+
+## 14. Troubleshooting
+
+Problems met while building and testing (tasks T1–T5), with the fix.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `config error: …`, exit 2 at step 1 | Invalid config: loopback host, duplicate host, unknown key, port clash, stations on one machine, k < 2 … | Read the one-line message; it names the machine, key or port |
-| `cannot SSH to 'user@…' … in batch mode` | No key login, wrong key, wrong user or wrong `ssh_port` | Check `ssh`, `identity_file`, `ssh_port`; put the public key in the remote `~/.ssh/authorized_keys`. A wrong port fails after about 8–10 s (`ConnectTimeout=8`) |
-| `identity_file … does not exist on this device` | The key path is wrong on the control device, or a remote machine tried to forward a command to a third machine | Fix the path, or run the command from the control device |
+| `config error: …`, exit 2 at step 1 | Invalid config: loopback or duplicate host, unknown key, port clash, stations on one machine, k < 2 | Read the one-line message; it names the machine, key or port |
+| `cannot SSH to 'user@…' … in batch mode` | No key login, wrong key, user or `ssh_port` | Check `ssh`, `identity_file`, `ssh_port`; the public key must be in the remote `~/.ssh/authorized_keys`. A wrong port fails after about 9 s (`ConnectTimeout=8`) |
+| `identity_file … does not exist on this device` | Wrong key path on the control device, or a remote machine tried to forward a command to a third machine | Fix the path, or run the command from the control device |
 | `the host key of … is not in ~/.ssh/known_hosts` | First connection from this device | Log in once by hand to accept the key, then rerun |
-| `warning: machine B: ssh = '…' has no user@ and is not an address` | `ssh` is probably an `~/.ssh/config` alias | Use `ssh = "user@address"` and `identity_file`; an alias does not work on another device |
-| `port N is already in use by another program` (or `by container X (not ours)`) | Another service uses the port on that machine | Pick another port in `[ports]` |
-| `from-central` shows `self(n/a)` for central; a connection from inside central to its own LAN address and port times out | Each service has its own Docker network (needed because the host firewall drops same-network traffic to published ports). A container cannot reach its own published port | Expected. Central reads its local tables directly; use the tools container for connections to central |
-| A stopped station makes an FDW query fail after about 5 s, not at once | The remote host drops packets to the closed port; the fail time is bounded by `tcp_user_timeout` (5000 ms in the probe), not by `connect_timeout` | Expected. The session recovers after `make start` without relinking |
-| `make stop STATION=north` run on machine B fails with `could not SSH from this device to machine A` | Only the control device has SSH keys for the other machines | Run it from the control device, or on the station's own machine |
-| `make ps` shows an image ID (`sha256:…`) instead of `ridb-station:18` | The same images were built under another compose project name on that machine, which moved the tag | Run `make up MACHINE=<m>`; the tag moves back. Containers may be recreated once; volumes keep the data |
-| A file deleted or renamed locally still exists on a remote machine | Sync is an overlay: it adds and overwrites, it never deletes | Delete the stale file in the remote checkout by hand |
+| `warning: machine B: ssh = '…' has no user@ and is not an address` | `ssh` is probably an `~/.ssh/config` alias | Use `ssh = "user@address"` and `identity_file` |
+| `port N is already in use by another program` (or `by container X (not ours)`) | Another service holds the port on that machine | Pick another port in `[ports]` |
+| `make ping` shows `self(n/a)` for central; a connection from inside central to its own LAN address times out | Each service has its own Docker network (needed because the host firewall drops same-network traffic to published ports); a container cannot reach its own published port | Expected. Central reads its own tables locally; the tools and UI containers reach all four databases |
+| An FDW query fails only after about 3–5 s when a station is stopped | The remote host drops packets to the closed port; the fail time is bounded by `tcp_user_timeout` (3000 ms on the FDW servers), not by `connect_timeout` | Expected. The same session works again after `make start`, without `make link` |
+| `make stop STATION=north` on machine B: `could not SSH from this device to machine A` | Only the control device has SSH keys for the other machines | Run it on the control device, or on the station's own machine |
+| `check FAILED: not every database is reachable` | A station or the reference is stopped | `make start STATION=<s>`, then `make check` |
+| `the reference has no load stamp: run make load first` | Nothing loaded yet, or the volumes were deleted | `make load` and `make link`, or `make all` |
+| Q2/Q3 suddenly slow | The delay is still on | `make delay-off`; `make delay-status` shows `delay: off` |
+| `make ps` shows an image ID (`sha256:…`) instead of `ridb-station:18` | The image was rebuilt under another compose project name on that machine, which moved the tag | `make up MACHINE=<m>`; containers may be recreated once, the volumes keep the data |
 | `<station> did not answer SELECT 1 on <host>:<port> within 120s` | The container did not start, or the LAN address or port is not reachable from that machine | `make ps MACHINE=<m>`, `docker logs <container>`; check `host` and the firewall |
-| Compose prints some progress lines twice | Compose v5 output | Cosmetic |
+| Dashboard summary row `settling` for a moment after a write | The station is written first and the reference right after; the pollers sample at different moments | Expected for up to 1.5 s; only a lasting mismatch turns into `differs` |
+| Writes with the reference stopped say `queued`; `make check` shows differences | The replay waits for the reference | `make start STATION=reference`; the queue drains within seconds, then `make check` passes |
+| `make entry`/`make dash` used to take more than 10 s | Python as PID 1 ignored SIGTERM, so Docker waited 10 s before killing it | Fixed: the app containers use `init: true`; a restart now takes about 2 s |
+| `scripts/ridb.sh: syntax error near unexpected token` during a long `make` | The script was edited while it was running (bash reads scripts as it runs) | Do not edit `scripts/ridb.sh` or `Makefile` while a target runs; rerun the target |
+| Compose prints some progress lines twice, and `Container ridb-a-tools-run-… Creating/Created` on each tools run | Compose v5 output | Cosmetic |
 
 ---
 
-## 12. Limits and unverified items
+## 15. Limits and unverified items
 
-- **k = 3 on real machines: not run.** Only the config resolution, per-machine services and
-  Compose environment were checked. A third machine was not available.
-- **bash 3.2** (the macOS default): host scripts avoid bash-4 features by inspection, but were run
-  only on bash 5.
-- **macOS or Windows hosts: not run.** The `lsof`/`netstat` fallbacks in preflight and the
-  `tc netem` delay inside Docker Desktop's VM are untested.
-- **A control device that is not one of the machines** (for example a laptop): the code path
-  exists but was not run.
-- **The host-key preflight branch** was not triggered, because the test machines already knew each
-  other's keys.
-- **First image build on a machine with no Docker cache**: worked once, but the log was not kept;
-  the verified runs reused cached layers.
-- **Phases 1–4** (data, load, link, check, queries, delay, bench, entry UI, dashboard) are
-  planned. Everything about them in this README comes from the plan, not from a run.
-- **Year 2025** in Q1 and Q2 is the group's convention (section 7), not the instructor's.
+- **k = 3 on real machines: not run.** Only a third machine was missing. The resolver, the placement
+  (A: central + reference + UIs, B: north, C: south), the delay targets (B and C) and the per-machine
+  Compose environment and services were checked for `config/deploy.k3.example.toml`.
+- **A control device that is not one of the machines** (for example a laptop): the code path exists
+  but was not run. Every test used machine A as the control device.
+- **bash 3.2** (the macOS default): the host scripts avoid bash-4 features by inspection, but ran
+  only on bash 5. **macOS or Windows hosts** were not tried; the `tc netem` delay inside Docker
+  Desktop's VM is untested.
+- **The host-key preflight branch** was not triggered: the test machines already knew each other's
+  keys.
+- **Cold first build.** The gate run started with no `ridb-*` containers, volumes or images on
+  either machine, but the base images and Docker's build cache were present (they are shared with
+  other users of the servers). A first build on a machine with no cache must download the images
+  and packages listed in section 3.
+- **Cable pull.** D8 was tested with `make stop`. If machine B is unplugged instead, the tile turns
+  red after the TCP timeout (about 1.5 s) plus up to 1 s of page refresh, so possibly more than 2 s.
+- **Commit interrupted by a connection loss** and the replay queue across a `make load` were read in
+  the code but not triggered.
+- **Year 2025** in Q1 and Q2 is the group's convention (section 8), not the instructor's.
+- **`fdw_fetch_size`** was measured only at 1000.
 - The defense network (firewall, Wi-Fi client isolation, hotspot fallback) is untested.
 
 ---
 
-## 13. AI assistance
+## 16. AI assistance
 
-The course requires disclosure of AI assistance. Claude Code (Anthropic) was used to draft the
-design and implementation plan, to write code, tests and documentation, including this README,
-and to run tests on the group's machines. Each implementation task was checked by a separate,
-independent Claude Code QC session that reran the tests on the real machines and tried to break
-the result. The group members are responsible for understanding, verifying and defending all of
-it.
+The course requires disclosure of AI assistance. The group used **Claude Code** (Anthropic,
+Claude models) for:
+
+- drafting the design and implementation plan, and its Vietnamese version;
+- writing the code, SQL, scripts and tests in this repository;
+- running the builds, tests and measurements on the group's two machines;
+- writing the documentation, including this README, the runbook and the results notes.
+
+The work was split into tasks. Each task was done by one Claude Code session and checked by a
+separate, independent Claude Code QC session that reran the tests on the real machines and tried to
+break the result. The group members are responsible for understanding, verifying and defending all
+of it.
 
 ---
 
-## 14. Team and task assignment
+## 17. Team and task assignment
 
 To be filled in by the group.
 

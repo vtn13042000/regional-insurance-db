@@ -43,7 +43,7 @@ stored on one station. The *control device* is wherever `build.sh` is run.
 | 1 — Schema, load, check | Done. Verified on two real machines (k = 2), mini and lab |
 | 2 — Queries, delay, bench | Done. Verified on two real machines (k = 2) |
 | 3 — Entry UI, dashboard | Done. Verified on two real machines (k = 2) |
-| 4 — Defense readiness | In progress |
+| 4 — Defense readiness | Done on two real machines (k = 2): clean-volume `make all`, runbook, timed rehearsals, README. Left to the group: report, slides, tag `final` |
 
 A real three-machine run (k = 3) has not been done; only the config resolution for it is tested.
 
@@ -389,9 +389,12 @@ matches only the addresses of machines other than central's own. Consequences:
 `schema_central.sql` contains exactly the ten tables of Figure 5.1 with their PKs and FKs. Stations
 apply the same file, then `station_constraints.sql` with the region substituted.
 
-`make load` rebuilds from empty every time: it drops and recreates the schema on each target, so a
-second run cannot append duplicates. It prints fragment counts next to `summary.json` and fails on
-any mismatch.
+`make load` rebuilds from empty every time: it drops and recreates the ten tables (`CASCADE`) on
+each target, so a second run cannot append duplicates. It prints fragment counts next to
+`summary.json` and fails on any mismatch. Each database is stamped with the load's size and id.
+`build.sh` (and so `make all`) skips `make data` and `make load` when all four databases already
+carry the same complete load of the requested size, so a rerun keeps rows added since; `--reset`
+deletes the volumes and reloads.
 
 ---
 

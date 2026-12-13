@@ -20,25 +20,25 @@ WHERE c.claim_type = 'health'
   AND t.total_cost > 20000000
 ORDER BY c.claim_id;
 
-Sort  (cost=8413.15..8419.39 rows=2493 width=40) (actual time=283.186..283.498 rows=3690.00 loops=1)
+Sort  (cost=8413.15..8419.39 rows=2493 width=40) (actual time=309.733..310.164 rows=3690.00 loops=1)
   Output: claim.claim_id, (((claim.detail ->> 'days_inpatient'::text))::integer), (sum(((i.item ->> 'cost'::text))::numeric))
   Sort Key: claim.claim_id
   Sort Method: quicksort  Memory: 212kB
   Buffers: shared hit=273
-  ->  Nested Loop  (cost=102.01..8272.50 rows=2493 width=40) (actual time=14.202..281.510 rows=3690.00 loops=1)
+  ->  Nested Loop  (cost=102.01..8272.50 rows=2493 width=40) (actual time=23.277..307.875 rows=3690.00 loops=1)
         Output: claim.claim_id, ((claim.detail ->> 'days_inpatient'::text))::integer, (sum(((i.item ->> 'cost'::text))::numeric))
         Buffers: shared hit=273
-        ->  Append  (cost=100.00..3193.02 rows=2493 width=148) (actual time=14.159..240.720 rows=7323.00 loops=1)
+        ->  Append  (cost=100.00..3193.02 rows=2493 width=148) (actual time=23.233..266.843 rows=7323.00 loops=1)
               Buffers: shared hit=273
-              ->  Foreign Scan on north.claim  (cost=100.00..1216.89 rows=495 width=147) (actual time=14.158..32.905 rows=2783.00 loops=1)
+              ->  Foreign Scan on north.claim  (cost=100.00..1216.89 rows=495 width=147) (actual time=23.232..42.958 rows=2783.00 loops=1)
                     Output: claim.claim_id, claim.detail
                     Remote SQL: SELECT claim_id, detail FROM public.claim WHERE ((detail @@ '($."days_inpatient" >= 5)'::jsonpath)) AND ((claim_type = 'health'))
-              ->  Seq Scan on public.claim claim_1  (cost=0.00..427.66 rows=438 width=147) (actual time=0.020..4.775 rows=1294.00 loops=1)
+              ->  Seq Scan on public.claim claim_1  (cost=0.00..427.66 rows=438 width=147) (actual time=0.020..4.450 rows=1294.00 loops=1)
                     Output: claim_1.claim_id, claim_1.detail
                     Filter: ((claim_1.detail @@ '($."days_inpatient" >= 5)'::jsonpath) AND (claim_1.claim_type = 'health'::text))
                     Rows Removed by Filter: 9017
                     Buffers: shared hit=273
-              ->  Foreign Scan on south.claim claim_2  (cost=100.00..1535.99 rows=1560 width=148) (actual time=76.048..201.983 rows=3246.00 loops=1)
+              ->  Foreign Scan on south.claim claim_2  (cost=100.00..1535.99 rows=1560 width=148) (actual time=81.785..218.409 rows=3246.00 loops=1)
                     Output: claim_2.claim_id, claim_2.detail
                     Remote SQL: SELECT claim_id, detail FROM public.claim WHERE ((detail @@ '($."days_inpatient" >= 5)'::jsonpath)) AND ((claim_type = 'health'))
         ->  Aggregate  (cost=2.01..2.02 rows=1 width=32) (actual time=0.005..0.005 rows=0.50 loops=7323)
@@ -48,5 +48,5 @@ Sort  (cost=8413.15..8419.39 rows=2493 width=40) (actual time=283.186..283.498 r
               ->  Function Scan on pg_catalog.jsonb_array_elements i  (cost=0.01..1.00 rows=100 width=32) (actual time=0.002..0.002 rows=2.51 loops=7323)
                     Output: i.item
                     Function Call: jsonb_array_elements((claim.detail -> 'items'::text))
-Planning Time: 0.460 ms
-Execution Time: 345.496 ms
+Planning Time: 0.393 ms
+Execution Time: 372.194 ms

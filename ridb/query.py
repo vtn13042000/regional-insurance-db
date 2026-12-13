@@ -3,7 +3,8 @@
     python -m ridb.query Q [--on STATION] [--office N] [--month YYYY-MM]
                            [--explain] [--analyze] [--sql] [--no-compare]
 
-Q is 1..5 or all. By default Q1 runs on north (its real home: no Foreign Scan) and Q2-Q5 on
+Q is 1..5, a comma list such as 4,5 (Q4 and Q5 are then also compared by claim ID), or all.
+By default Q1 runs on north (its real home: no Foreign Scan) and Q2-Q5 on
 central through the all_<table> views; --on central runs the coordinator version of Q1, and
 --on reference runs the centralized reference. The same rows are then read from the reference
 with the same template, and the two results are compared row by row.
@@ -111,7 +112,7 @@ def run_one(cfg, qn, svc, params, a, gen_max):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("q", help="1..5 or all")
+    ap.add_argument("q", help="1..5, a comma list such as 4,5, or all")
     ap.add_argument("--on", help="station to run on (default: Q1 north, Q2-Q5 central)")
     ap.add_argument("--office", help="Q3 office_id (a southern office)")
     ap.add_argument("--month", help="Q3 month, YYYY-MM")
@@ -127,11 +128,11 @@ def main(argv=None):
             qns = sorted(queries.QUERIES)
         else:
             try:
-                qns = [int(a.q.lower().lstrip("q"))]
+                qns = [int(x.strip().lower().lstrip("q")) for x in a.q.split(",")]
             except ValueError:
-                raise QueryError("Q must be 1..5 or all, got %r" % a.q)
-            if qns[0] not in queries.QUERIES:
-                raise QueryError("Q must be 1..5 or all, got %r" % a.q)
+                raise QueryError("Q must be 1..5, a list like 4,5, or all, got %r" % a.q)
+            if not qns or any(q not in queries.QUERIES for q in qns) or len(set(qns)) != len(qns):
+                raise QueryError("Q must be 1..5, a list like 4,5, or all, got %r" % a.q)
         if a.on and a.on not in config.DB_SERVICES:
             raise QueryError("--on must be one of %s" % ", ".join(config.DB_SERVICES))
         params = None
