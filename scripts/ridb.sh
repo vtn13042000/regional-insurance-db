@@ -14,6 +14,9 @@
 #   ridb.sh ps [MACHINE]          docker compose ps for MACHINE (all machines if none given)
 #   ridb.sh ping                  SELECT 1 to every station from this host and from inside central
 #   ridb.sh probe                 minimal postgres_fdw link: central -> each other station
+#   ridb.sh delay on|off|status   30 ms netem in the central container towards other machines
+#   ridb.sh bench                 make bench: delay off, measure, delay on, measure, delay off
+#   ridb.sh app entry|dash        make entry / make dash: (re)start the UI on central's machine
 #   ridb.sh sql STATION [psql args]   psql to STATION's LAN address (stdin allowed)
 #   ridb.sh compose MACHINE args  docker compose for MACHINE's project (local machine only)
 #   ridb.sh tools CMD...          run CMD in the tools container (python 3.12) on this machine
@@ -193,6 +196,7 @@ down_one() {
     else ssh_run "$m" "make --no-print-directory down MACHINE=$m"; fi
     return
   fi
+  if [ "$(cfg station-machine central)" = "$m" ]; then cmd_delay quiet-off; fi
   say "machine $m: down${vol:+ (deleting volumes)}"
   # --profile so the tools/apps containers of this project are removed too
   # shellcheck disable=SC2086
@@ -319,6 +323,203 @@ SQL
   cmd_sql central -c "SELECT * FROM ridb_probe.whoami_north UNION ALL SELECT * FROM ridb_probe.whoami_south"
 }
 
+# ---------------------------------------------------------------- 30 ms delay (plan 2.5)
+# A tc netem qdisc INSIDE the central container, on the interface it uses to reach the other
+# machines. A prio qdisc with 4 bands: the priomap sends all normal traffic to bands 1-3 (no
+# delay); a u32 filter sends only packets whose destination is a station host on another
+# machine (config.py remote-hosts) to band 4, which has netem. So only coordinator -> remote
+# station traffic is delayed (one way: each request/response round trip gains delay_ms).
+# Traffic of central's machine host (ssh, direct psql, the UIs) and central -> stations on its
+# own machine are not touched. The qdisc lives in central's network namespace: it disappears
+# when the container stops; `make down` also removes it explicitly first.
+
+central_exec() { docker exec "$CENTRAL_CID" "$@"; }
+
+delay_dev() {
+  local h=$1
+  central_exec ip -o route get "$h" | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1
+}
+
+delay_state() {   # prints "on" if our netem qdisc is installed on $1, else "off"
+  if central_exec tc qdisc show dev "$1" | grep -q 'netem'; then echo on; else echo off; fi
+}
+
+delay_off_dev() {
+  local dev=$1
+  if central_exec tc qdisc show dev "$dev" | grep -q 'qdisc prio 1: root'; then
+    central_exec tc qdisc del dev "$dev" root
+  fi
+}
+
+# median of the numbers on stdin, after dropping the first one (warm-up)
+median_after_first() {
+  "$PY" -c '
+import sys
+v = [float(x) for x in sys.stdin.read().split()]
+v = v[1:] if len(v) > 1 else v
+v.sort()
+n = len(v)
+print("n/a" if not n else "%.1f" % ((v[n//2] if n % 2 else (v[n//2-1] + v[n//2]) / 2)))'
+}
+
+# psql "\timing" values (ms) of N executions of SQL in ONE session: CMD... psql-args
+timings() {
+  local n=$1 sqltext=$2; shift 2
+  local i=0
+  set -- "$@" -tA -c '\timing on'
+  while [ $i -lt "$n" ]; do set -- "$@" -c "$sqltext"; i=$((i+1)); done
+  "$@" 2>&1 | sed -n 's/^Time: \([0-9.]*\) ms.*/\1/p'
+}
+
+now_ms() { "$PY" -c 'import time; print("%.1f" % (time.time() * 1000))'; }
+
+delay_probe() {
+  local pw s host port m t0 t1 out i
+  pw=$(pgpassword)
+  echo "probe: median of 5 timings after 1 warm-up, in ms (one session per line)"
+  for s in north south; do
+    addr=$(station_addr "$s") || exit 2; set -- $addr; host=$1; port=$2
+    m=$(cfg station-machine "$s")
+    out=$(timings 6 "SELECT 1" docker exec -e PGPASSWORD="$pw" -e PGCONNECT_TIMEOUT=3 "$CENTRAL_CID" \
+          psql -h "$host" -p "$port" -U postgres -d insurance -X -q | median_after_first)
+    printf '  %-76s %8s ms\n' "central container -> $s ($m $host:$port) SELECT 1" "$out"
+  done
+  for s in north south; do
+    m=$(cfg station-machine "$s")
+    out=$(timings 6 "SELECT 1 FROM $s.policyholder LIMIT 1" psql_lan $(station_addr central) | median_after_first)
+    printf '  %-76s %8s ms\n' "central -> $s ($m) postgres_fdw: SELECT 1 FROM $s.policyholder LIMIT 1" "$out"
+  done
+  for s in north south; do
+    addr=$(station_addr "$s") || exit 2; set -- $addr; host=$1; port=$2
+    m=$(cfg station-machine "$s")
+    out=$(timings 6 "SELECT 1" psql_lan "$host" "$port" | median_after_first)
+    printf '  %-76s %8s ms\n' "machine $(self_machine) host -> $s ($m $host:$port) SELECT 1" "$out"
+  done
+  for m in $(cfg machines); do
+    is_local "$m" && continue
+    out=""
+    i=0
+    while [ $i -lt 4 ]; do
+      t0=$(now_ms)
+      ssh_to "$m" true </dev/null >/dev/null 2>&1 || { out="FAILED"; break; }
+      t1=$(now_ms)
+      out="$out $("$PY" -c "print($t1 - $t0)")"
+      i=$((i+1))
+    done
+    [ "$out" = FAILED ] || out=$(echo "$out" | median_after_first)
+    printf '  %-76s %8s ms\n' "machine $(self_machine) host -> machine $m: ssh $(cfg ssh "$m") true" "$out"
+  done
+}
+
+cmd_delay() {
+  local action=${1:-status}
+  case "$action" in on|off|status|quiet-off) ;; *) die "usage: ridb.sh delay on|off|status" ;; esac
+  local m
+  m=$(cfg station-machine central)
+  if ! is_local "$m"; then ssh_run "$m" "scripts/ridb.sh delay $action"; return; fi
+  if [ "$action" = quiet-off ]; then
+    CENTRAL_CID=$(compose_local "$m" ps -q central 2>/dev/null) || return 0
+    [ -n "$CENTRAL_CID" ] || return 0
+  else
+    CENTRAL_CID=$(central_container)
+  fi
+  local hosts ms dev h first
+  hosts=$(cfg remote-hosts)
+  ms=$(cfg get delay_ms)
+  if [ -z "$hosts" ]; then
+    [ "$action" = quiet-off ] || say "no station runs on a machine other than central's: nothing to delay"
+    return 0
+  fi
+  set -- $hosts; first=$1
+  dev=$(delay_dev "$first")
+  [ -n "$dev" ] || die "cannot find the interface of the central container towards $first"
+  case "$action" in
+    on)
+      delay_off_dev "$dev"
+      central_exec tc qdisc add dev "$dev" root handle 1: prio bands 4 \
+          priomap 1 2 2 2 1 2 0 0 1 1 1 1 1 1 1 1 ||
+        die "tc failed in the central container (needs cap NET_ADMIN, see docker-compose.yml)"
+      central_exec tc qdisc add dev "$dev" parent 1:4 handle 40: netem delay "${ms}ms"
+      for h in $hosts; do
+        central_exec tc filter add dev "$dev" parent 1: protocol ip prio 1 u32 \
+            match ip dst "$h/32" flowid 1:4
+      done
+      say "delay ON: ${ms} ms on packets from the central container ($dev) to $hosts"
+      ;;
+    off)
+      delay_off_dev "$dev"
+      say "delay OFF: no qdisc on the central container ($dev)"
+      ;;
+    quiet-off)
+      if [ "$(delay_state "$dev" 2>/dev/null)" = on ]; then
+        delay_off_dev "$dev" 2>/dev/null && say "delay OFF: removed the qdisc from the central container"
+      fi
+      return 0
+      ;;
+    status)
+      echo "delay: $(delay_state "$dev") (configured delay_ms = $ms; delayed destinations: $hosts)"
+      echo "central container ($CENTRAL_CID) tc on $dev:"
+      central_exec tc qdisc show dev "$dev" | sed 's/^/  /'
+      central_exec tc filter show dev "$dev" | sed 's/^/  /'
+      delay_probe
+      ;;
+  esac
+}
+
+# make bench (plan 6): prepare; delay off, measure; delay on, measure; delay off; finish.
+# The delay is always switched off again, also when a step fails or the run is interrupted.
+cmd_bench() {
+  local m
+  m=$(cfg station-machine central)
+  if ! is_local "$m"; then ssh_run "$m" "scripts/ridb.sh bench"; return; fi
+  mkdir -p results
+  trap 'say "bench: switching the delay off"; cmd_delay off >/dev/null 2>&1 || true' EXIT INT TERM
+  say "bench 1/5: prepare (Q3 parameters, EXPLAIN, N1 N2 N4 N5)"
+  cmd_tools python -m ridb.bench prepare
+  say "bench 2/5: delay OFF, measure"
+  cmd_delay off
+  cmd_delay status > results/.bench/delay-probe-off.txt
+  sed -n '1p;/probe:/,$p' results/.bench/delay-probe-off.txt
+  cmd_tools python -m ridb.bench run --mode off
+  say "bench 3/5: delay ON, measure"
+  cmd_delay on
+  cmd_delay status > results/.bench/delay-probe-on.txt
+  sed -n '1p;/probe:/,$p' results/.bench/delay-probe-on.txt
+  cmd_tools python -m ridb.bench run --mode on
+  say "bench 4/5: delay OFF again"
+  cmd_delay off
+  trap - EXIT INT TERM
+  say "bench 5/5: results"
+  cmd_tools python -m ridb.bench finish
+}
+
+# ---------------------------------------------------------------- entry UI and dashboard (plan 5)
+# make entry / make dash: (re)create the app container on the apps machine (always central's
+# machine), so it runs the current code, then wait until it answers HTTP on the machine's LAN
+# address and published port - the URL another device on the LAN uses.
+cmd_app() {
+  local svc=${1:-}
+  case "$svc" in entry|dash) ;; *) die "usage: ridb.sh app entry|dash" ;; esac
+  local m url i
+  m=$(cfg apps-machine)
+  if ! is_local "$m"; then ssh_run "$m" "scripts/ridb.sh app $svc"; return; fi
+  url=$(cfg app-url "$svc")
+  compose_local "$m" --profile tools build tools >/dev/null
+  compose_local "$m" --profile apps up -d --no-build --force-recreate "$svc"
+  i=0
+  while [ $i -lt 60 ]; do
+    if "$PY" -c 'import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=2).read()' \
+        "${url}healthz" >/dev/null 2>&1; then
+      say "$svc ready: $url (machine $m)"
+      echo "$svc: $url"
+      return 0
+    fi
+    i=$((i + 1)); sleep 0.5
+  done
+  compose_local "$m" --profile apps logs --tail 30 "$svc" >&2 || true
+  die "$svc did not answer on ${url}healthz within 30 s (logs above)"
+}
+
 cmd_tools() {
   local m
   m=$(self_machine)
@@ -389,6 +590,9 @@ main() {
     ps)         cmd_ps "${1:-}" ;;
     ping)       cmd_ping ;;
     probe)      cmd_probe ;;
+    delay)      cmd_delay "${1:-status}" ;;
+    bench)      cmd_bench ;;
+    app)        cmd_app "${1:-}" ;;
     sql)        cmd_sql "$@" ;;
     compose)    m=$1; shift; compose_local "$m" "$@" ;;
     tools)      cmd_tools "$@" ;;

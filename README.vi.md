@@ -21,7 +21,7 @@ trực tiếp chạy cạnh coordinator. Thiết kế và lập luận nằm tro
 |---|---|---|
 | 0 | Config resolver, Docker image, `build.sh` (phần khởi động), `make up/down/stop/start`, SSH transport, FDW probe | **Xong.** Đã verify trên hai machine thật (k = 2) bởi một lần QC độc lập |
 | 1 | Schema, `make data`, `make load`, `make link`, `make check` | Xong, đã verify với k = 2. Các mục bên dưới vẫn ghi "planned" cho đến lần cập nhật README cuối |
-| 2 | Query Q1–Q5, `make delay-on/off`, `make bench` | Planned |
+| 2 | Query Q1–Q5, `make delay-on/off`, `make bench` | Xong, đã verify với k = 2. Các mục bên dưới vẫn ghi "planned" cho đến lần cập nhật README cuối |
 | 3 | Entry UI (`make entry`), dashboard (`make dash`) | Planned |
 | 4 | Rebuild từ machine sạch, runbook, báo cáo, tag `final` | Planned |
 

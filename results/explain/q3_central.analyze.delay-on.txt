@@ -1,0 +1,108 @@
+-- Q3 on central (machine A, 192.168.10.234:5433)
+-- EXPLAIN (ANALYZE, VERBOSE), delay on
+-- Q3  Claims filed at one southern office in one month, including policyholders of other regions.
+-- Parameters: 27 (must be a 'south' office) and '2025-01-01' (first day of the month).
+-- A claim is stored with its policy (on the holder's station), not at the filing office, so a
+-- claim filed at a southern office by a north or central holder lives on north or central:
+-- the coordinator must read every station (cross_region = true marks those rows).
+SELECT c.claim_id,
+       c.claim_date,
+       c.claim_type,
+       c.amount,
+       c.status,
+       c.policy_id,
+       h.holder_id,
+       h.home_region,
+       o.region                    AS office_region,
+       (h.home_region <> o.region) AS cross_region
+FROM all_claim c
+JOIN office o         ON o.office_id = c.office_id
+JOIN all_policy p       ON p.policy_id = c.policy_id
+JOIN all_policyholder h ON h.holder_id = p.holder_id
+WHERE c.office_id = 27
+  AND o.region = 'south'
+  AND c.claim_date >= DATE '2025-01-01'
+  AND c.claim_date <  (DATE '2025-01-01' + INTERVAL '1 month')::date
+ORDER BY c.claim_id;
+
+Sort  (cost=463296.49..469296.49 rows=2400000 width=48) (actual time=1066.352..1066.369 rows=135.00 loops=1)
+  Output: claim.claim_id, claim.claim_date, claim.claim_type, claim.amount, claim.status, claim.policy_id, policyholder.holder_id, policyholder.home_region, o.region, ((policyholder.home_region <> o.region))
+  Sort Key: claim.claim_id
+  Sort Method: quicksort  Memory: 34kB
+  Buffers: shared hit=362
+  ->  Merge Join  (cost=18824.40..61303.26 rows=2400000 width=48) (actual time=1058.912..1066.295 rows=135.00 loops=1)
+        Output: claim.claim_id, claim.claim_date, claim.claim_type, claim.amount, claim.status, claim.policy_id, policyholder.holder_id, policyholder.home_region, o.region, (policyholder.home_region <> o.region)
+        Merge Cond: (policyholder.holder_id = policy.holder_id)
+        Buffers: shared hit=362
+        ->  Merge Append  (cost=5128.21..5557.07 rows=20000 width=10) (actual time=349.001..354.376 rows=19997.00 loops=1)
+              Sort Key: policyholder.holder_id
+              Buffers: shared hit=38
+              ->  Sort  (cost=2423.36..2443.19 rows=7934 width=10) (actual time=30.530..31.087 rows=7934.00 loops=1)
+                    Output: policyholder.holder_id, policyholder.home_region
+                    Sort Key: policyholder.holder_id
+                    Sort Method: quicksort  Memory: 440kB
+                    ->  Foreign Scan on north.policyholder  (cost=100.00..1909.48 rows=7934 width=10) (actual time=21.044..29.569 rows=7934.00 loops=1)
+                          Output: policyholder.holder_id, policyholder.home_region
+                          Remote SQL: SELECT holder_id, home_region FROM public.policyholder
+              ->  Index Scan using policyholder_pkey on public.policyholder policyholder_1  (cost=0.28..129.11 rows=3389 width=12) (actual time=0.036..1.039 rows=3389.00 loops=1)
+                    Output: policyholder_1.holder_id, policyholder_1.home_region
+                    Index Searches: 1
+                    Buffers: shared hit=38
+              ->  Sort  (cost=2704.55..2726.24 rows=8677 width=10) (actual time=318.432..319.046 rows=8675.00 loops=1)
+                    Output: policyholder_2.holder_id, policyholder_2.home_region
+                    Sort Key: policyholder_2.holder_id
+                    Sort Method: quicksort  Memory: 656kB
+                    ->  Foreign Scan on south.policyholder policyholder_2  (cost=100.00..2136.94 rows=8677 width=10) (actual time=62.406..316.949 rows=8677.00 loops=1)
+                          Output: policyholder_2.holder_id, policyholder_2.home_region
+                          Remote SQL: SELECT holder_id, home_region FROM public.policyholder
+        ->  Sort  (cost=13696.19..13756.19 rows=24000 width=41) (actual time=709.856..709.873 rows=135.00 loops=1)
+              Output: claim.claim_id, claim.claim_date, claim.claim_type, claim.amount, claim.status, claim.policy_id, o.region, policy.holder_id
+              Sort Key: policy.holder_id
+              Sort Method: quicksort  Memory: 33kB
+              Buffers: shared hit=324
+              ->  Hash Join  (cost=3028.53..11950.10 rows=24000 width=41) (actual time=71.236..709.734 rows=135.00 loops=1)
+                    Output: claim.claim_id, claim.claim_date, claim.claim_type, claim.amount, claim.status, claim.policy_id, o.region, policy.holder_id
+                    Hash Cond: (policy.policy_id = claim.policy_id)
+                    Buffers: shared hit=324
+                    ->  Append  (cost=100.00..8081.57 rows=40000 width=8) (actual time=1.408..635.415 rows=40000.00 loops=1)
+                          Buffers: shared hit=50
+                          ->  Foreign Scan on north.policy  (cost=100.00..3735.68 rows=15944 width=8) (actual time=1.407..25.625 rows=15944.00 loops=1)
+                                Output: policy.policy_id, policy.holder_id
+                                Remote SQL: SELECT policy_id, holder_id FROM public.policy
+                          ->  Seq Scan on public.policy policy_1  (cost=0.00..117.83 rows=6783 width=8) (actual time=0.037..1.280 rows=6783.00 loops=1)
+                                Output: policy_1.policy_id, policy_1.holder_id
+                                Buffers: shared hit=50
+                          ->  Foreign Scan on south.policy policy_2  (cost=100.00..4028.06 rows=17273 width=8) (actual time=62.778..603.675 rows=17273.00 loops=1)
+                                Output: policy_2.policy_id, policy_2.holder_id
+                                Remote SQL: SELECT policy_id, holder_id FROM public.policy
+                    ->  Hash  (cost=2927.03..2927.03 rows=120 width=37) (actual time=69.189..69.191 rows=135.00 loops=1)
+                          Output: claim.claim_id, claim.claim_date, claim.claim_type, claim.amount, claim.status, claim.policy_id, o.region
+                          Buckets: 1024  Batches: 1  Memory Usage: 18kB
+                          Buffers: shared hit=274
+                          ->  Nested Loop  (cost=100.00..2927.03 rows=120 width=37) (actual time=4.912..69.108 rows=135.00 loops=1)
+                                Output: claim.claim_id, claim.claim_date, claim.claim_type, claim.amount, claim.status, claim.policy_id, o.region
+                                Buffers: shared hit=274
+                                ->  Seq Scan on public.office o  (cost=0.00..1.45 rows=1 width=10) (actual time=0.020..0.024 rows=1.00 loops=1)
+                                      Output: o.office_id, o.name, o.region
+                                      Filter: ((o.office_id = 27) AND (o.region = 'south'::text))
+                                      Rows Removed by Filter: 29
+                                      Buffers: shared hit=1
+                                ->  Append  (cost=100.00..2924.38 rows=120 width=35) (actual time=4.885..69.044 rows=135.00 loops=1)
+                                      Buffers: shared hit=273
+                                      ->  Foreign Scan on north.claim  (cost=100.00..1173.27 rows=4 width=35) (actual time=4.885..4.887 rows=9.00 loops=1)
+                                            Output: claim.claim_id, claim.claim_date, claim.claim_type, claim.amount, claim.status, claim.policy_id, claim.office_id
+                                            Remote SQL: SELECT claim_id, policy_id, office_id, claim_date, claim_type, amount, status FROM public.claim WHERE ((claim_date >= '2025-01-01')) AND ((claim_date < '2025-02-01')) AND ((office_id = 27))
+                                      ->  Seq Scan on public.claim claim_1  (cost=0.00..453.44 rows=2 width=35) (actual time=0.256..1.251 rows=5.00 loops=1)
+                                            Output: claim_1.claim_id, claim_1.claim_date, claim_1.claim_type, claim_1.amount, claim_1.status, claim_1.policy_id, claim_1.office_id
+                                            Filter: ((claim_1.claim_date >= '2025-01-01'::date) AND (claim_1.claim_date < '2025-02-01'::date) AND (claim_1.office_id = 27))
+                                            Rows Removed by Filter: 10306
+                                            Buffers: shared hit=273
+                                      ->  Foreign Scan on south.claim claim_2  (cost=100.00..1297.07 rows=114 width=35) (actual time=62.844..62.880 rows=121.00 loops=1)
+                                            Output: claim_2.claim_id, claim_2.claim_date, claim_2.claim_type, claim_2.amount, claim_2.status, claim_2.policy_id, claim_2.office_id
+                                            Remote SQL: SELECT claim_id, policy_id, office_id, claim_date, claim_type, amount, status FROM public.claim WHERE ((claim_date >= '2025-01-01')) AND ((claim_date < '2025-02-01')) AND ((office_id = 27))
+Planning Time: 0.599 ms
+JIT:
+  Functions: 31
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+  Timing: Generation 1.769 ms (Deform 0.720 ms), Inlining 0.000 ms, Optimization 0.845 ms, Emission 19.128 ms, Total 21.741 ms
+Execution Time: 1190.599 ms

@@ -1,0 +1,65 @@
+-- Q1 on north (machine A, 192.168.10.234:5434)
+-- EXPLAIN (ANALYZE, VERBOSE), delay on
+-- Q1  Total premium per plan for northern policyholders, year 2025.
+-- Convention (plan 1.5): a policy belongs to 2025 when start_date is in [2025-01-01, 2026-01-01).
+-- One template, rendered by ridb/queries.py: {table} becomes the plain table on the reference and
+-- on north (the real Q1, no Foreign Scan), and all_<table> on the coordinator (comparison only).
+-- plan is replicated, so it is always read from the local copy.
+SELECT p.plan_code,
+       pl.name         AS plan_name,
+       pl.line,
+       count(*)        AS policies,
+       sum(p.premium)  AS total_premium
+FROM policy p
+JOIN policyholder h ON h.holder_id = p.holder_id
+JOIN plan pl          ON pl.plan_code = p.plan_code
+WHERE h.home_region = 'north'
+  AND p.start_date >= DATE '2025-01-01'
+  AND p.start_date <  DATE '2026-01-01'
+GROUP BY p.plan_code, pl.name, pl.line
+ORDER BY p.plan_code;
+
+Sort  (cost=786.27..787.83 rows=625 width=78) (actual time=12.512..12.517 rows=25.00 loops=1)
+  Output: p.plan_code, pl.name, pl.line, (count(*)), (sum(p.premium))
+  Sort Key: p.plan_code
+  Sort Method: quicksort  Memory: 26kB
+  Buffers: shared hit=183
+  ->  HashAggregate  (cost=749.43..757.24 rows=625 width=78) (actual time=12.463..12.478 rows=25.00 loops=1)
+        Output: p.plan_code, pl.name, pl.line, count(*), sum(p.premium)
+        Group Key: p.plan_code, pl.name, pl.line
+        Batches: 1  Memory Usage: 49kB
+        Buffers: shared hit=183
+        ->  Hash Join  (cost=263.91..661.25 rows=7054 width=43) (actual time=2.903..8.928 rows=7071.00 loops=1)
+              Output: p.plan_code, pl.name, pl.line, p.premium
+              Inner Unique: true
+              Hash Cond: (p.plan_code = pl.plan_code)
+              Buffers: shared hit=183
+              ->  Hash Join  (cost=262.35..638.04 rows=7054 width=10) (actual time=2.884..6.902 rows=7071.00 loops=1)
+                    Output: p.plan_code, p.premium
+                    Inner Unique: true
+                    Hash Cond: (p.holder_id = h.holder_id)
+                    Buffers: shared hit=182
+                    ->  Seq Scan on public.policy p  (cost=0.00..357.16 rows=7054 width=14) (actual time=0.004..2.026 rows=7071.00 loops=1)
+                          Output: p.policy_id, p.holder_id, p.plan_code, p.start_date, p.end_date, p.premium
+                          Filter: ((p.start_date >= '2025-01-01'::date) AND (p.start_date < '2026-01-01'::date))
+                          Rows Removed by Filter: 8873
+                          Buffers: shared hit=118
+                    ->  Hash  (cost=163.18..163.18 rows=7934 width=4) (actual time=2.876..2.876 rows=7934.00 loops=1)
+                          Output: h.holder_id
+                          Buckets: 8192  Batches: 1  Memory Usage: 343kB
+                          Buffers: shared hit=64
+                          ->  Seq Scan on public.policyholder h  (cost=0.00..163.18 rows=7934 width=4) (actual time=0.004..1.453 rows=7934.00 loops=1)
+                                Output: h.holder_id
+                                Filter: (h.home_region = 'north'::text)
+                                Buffers: shared hit=64
+              ->  Hash  (cost=1.25..1.25 rows=25 width=38) (actual time=0.016..0.016 rows=25.00 loops=1)
+                    Output: pl.name, pl.line, pl.plan_code
+                    Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on public.plan pl  (cost=0.00..1.25 rows=25 width=38) (actual time=0.005..0.008 rows=25.00 loops=1)
+                          Output: pl.name, pl.line, pl.plan_code
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.252 ms
+Execution Time: 12.561 ms

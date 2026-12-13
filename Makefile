@@ -17,7 +17,13 @@
 #   make loaded [SIZE=mini|lab]   exit 0 if a complete load of that size is in place (build.sh rerun)
 #   make link                     postgres_fdw servers, foreign schemas, all_<table> views on central
 #   make check [GROUP=name]       verification (plan section 4); nonzero exit on any failure
-#   make bench delay-on delay-off (T3)    make entry dash (T4)
+#   make query Q=1..5|all [ON=s]  run a query, print rows, compare with the reference
+#                                 (Q3: OFFICE=id MONTH=YYYY-MM override; EXPLAIN=1 ANALYZE=1 SQL=1)
+#   make delay-on | delay-off     30 ms netem in central's container towards other machines' stations
+#   make delay-status             delay state + probe (direct, postgres_fdw, host, ssh round trips)
+#   make bench                    delay off/on timings of Q1-Q5 -> results/ (csv, explain, metrics)
+#   make entry                    entry UI on central's machine: http://<A>:<entry port>/ (+ JSON API)
+#   make dash                     dashboard on central's machine: http://<A>:<dash port>/
 
 DEPLOY  ?= deploy.toml
 MACHINE ?=
@@ -29,21 +35,23 @@ RIDB := scripts/ridb.sh
 
 # Targets of later tasks. A task that implements one removes it from this list and adds
 # its recipe; build.sh runs only implemented targets (`make implemented T=x`).
-NOT_IMPLEMENTED := bench delay-on delay-off entry dash
-owner_bench := T3
-owner_delay-on := T3
-owner_delay-off := T3
-owner_entry := T4
-owner_dash := T4
+NOT_IMPLEMENTED :=
 
 .PHONY: all up down reset stop start ps ping probe describe sync implemented help \
-        data load loaded link check $(NOT_IMPLEMENTED)
+        data load loaded link check query bench delay-on delay-off delay-status entry dash
 
 # data/load/link/check run in the python 3.12 tools container on central's machine
 # (forwarded over SSH from elsewhere). SIZE defaults to [project] size in $(DEPLOY).
 TOOLS_CENTRAL := $(RIDB) on-central scripts/ridb.sh tools python -m
 SIZE_ARG = $(if $(SIZE),--size $(SIZE))
 GROUP ?=
+Q ?=
+ON ?=
+OFFICE ?=
+MONTH ?=
+EXPLAIN ?=
+ANALYZE ?=
+SQL ?=
 
 help:
 	@sed -n '2,/^$$/p' Makefile | sed 's/^# \{0,1\}//'
@@ -98,9 +106,30 @@ link:
 check:
 	@$(TOOLS_CENTRAL) ridb.check $(if $(GROUP),--group "$(GROUP)")
 
+# make query Q=1..5|all [ON=station] [OFFICE=id MONTH=YYYY-MM] [EXPLAIN=1] [ANALYZE=1] [SQL=1]
+query:
+	@test -n "$(Q)" || { echo "usage: make query Q=1..5|all [ON=station] [OFFICE=id MONTH=YYYY-MM] [EXPLAIN=1] [ANALYZE=1] [SQL=1]"; exit 2; }
+	@$(TOOLS_CENTRAL) ridb.query "$(Q)" $(if $(ON),--on "$(ON)") $(if $(OFFICE),--office "$(OFFICE)") \
+	  $(if $(MONTH),--month "$(MONTH)") $(if $(EXPLAIN),--explain) $(if $(ANALYZE),--analyze) $(if $(SQL),--sql)
+
+bench:
+	@$(RIDB) bench
+
+delay-on:
+	@$(RIDB) delay on
+
+delay-off:
+	@$(RIDB) delay off
+
+delay-status:
+	@$(RIDB) delay status
+
+entry:
+	@$(RIDB) app entry
+
+dash:
+	@$(RIDB) app dash
+
 # exit 0 if target T has a real implementation
 implemented:
 	@case " $(NOT_IMPLEMENTED) " in *" $(T) "*) exit 1 ;; esac
-
-$(NOT_IMPLEMENTED):
-	@echo "make $@: not implemented yet ($(owner_$@))" >&2; exit 2

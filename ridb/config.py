@@ -449,7 +449,7 @@ def describe(cfg):
 USAGE = """usage: config.py [--deploy FILE] COMMAND [ARG]
   describe | json | machines | apps-machine | remote-hosts | self | get KEY
   check-machine M | services M | is-local M | ssh M | ssh-argv M | dir M | host M | project M
-  compose-env M | station-machine S | station-addr S (host port)"""
+  compose-env M | station-machine S | station-addr S (host port) | app-url entry|dash"""
 
 
 def main(argv):
@@ -513,6 +513,10 @@ def main(argv):
         with open(p, "w") as f:
             f.write(compose_env(cfg, args[0]))
         print(p)
+    elif cmd == "app-url":
+        if len(args) != 1 or args[0] not in ("entry", "dash"):
+            raise ConfigError("app-url needs entry or dash\n%s" % USAGE)
+        print("http://%s:%d/" % (cfg["machines"][cfg["apps_machine"]]["host"], cfg["ports"][args[0]]))
     elif cmd == "remote-hosts":
         print(" ".join(remote_station_hosts(cfg)))
     elif cmd == "get":

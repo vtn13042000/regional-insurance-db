@@ -1,0 +1,10 @@
+{
+  "office_id": 27,
+  "office_name": "Văn phòng Miền Nam 9",
+  "month": "2025-01",
+  "cross_region_claims": 14,
+  "claims": 135,
+  "chosen_by": "rule",
+  "rule": "southern office and month with the most cross-region claims (generator rows only), ties: lowest office_id, then earliest month",
+  "dataset": "lab"
+}

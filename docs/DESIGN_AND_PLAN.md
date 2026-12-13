@@ -41,8 +41,8 @@ stored on one station. The *control device* is wherever `build.sh` is run.
 |---|---|
 | 0 — Config, build, transport | Done. Verified on two real machines (k = 2) |
 | 1 — Schema, load, check | Done. Verified on two real machines (k = 2), mini and lab |
-| 2 — Queries, delay, bench | In progress |
-| 3 — Entry UI, dashboard | Not started |
+| 2 — Queries, delay, bench | Done. Verified on two real machines (k = 2) |
+| 3 — Entry UI, dashboard | In progress |
 | 4 — Defense readiness | Not started |
 
 A real three-machine run (k = 3) has not been done; only the config resolution for it is tested.

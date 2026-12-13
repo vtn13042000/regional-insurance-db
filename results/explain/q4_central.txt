@@ -1,0 +1,43 @@
+-- Q4 on central (machine A, 192.168.10.234:5433)
+-- EXPLAIN (VERBOSE), dataset lab
+-- Q4  Health claims with days_inpatient >= 5 and total item cost > 20,000,000 VND,
+--     read from the jsonb column claim.detail only.
+-- The type test and the days test are built-in immutable operators, so postgres_fdw sends them
+-- to the stations (Remote SQL). The days test is written as a jsonpath predicate on purpose:
+-- (detail->>'days_inpatient')::numeric >= 5 means the same, but its text->numeric cast cannot be
+-- shipped, so every health claim would travel to the coordinator. The sum over items[] needs a
+-- set-returning function, so it is always evaluated on the coordinator.
+SELECT c.claim_id,
+       (c.detail ->> 'days_inpatient')::integer AS days_inpatient,
+       t.total_cost
+FROM all_claim c
+CROSS JOIN LATERAL (
+    SELECT sum((i.item ->> 'cost')::numeric) AS total_cost
+    FROM jsonb_array_elements(c.detail -> 'items') AS i(item)
+) t
+WHERE c.claim_type = 'health'
+  AND c.detail @@ '$.days_inpatient >= 5'
+  AND t.total_cost > 20000000
+ORDER BY c.claim_id;
+
+Sort  (cost=8413.15..8419.39 rows=2493 width=40)
+  Output: claim.claim_id, (((claim.detail ->> 'days_inpatient'::text))::integer), (sum(((i.item ->> 'cost'::text))::numeric))
+  Sort Key: claim.claim_id
+  ->  Nested Loop  (cost=102.01..8272.50 rows=2493 width=40)
+        Output: claim.claim_id, ((claim.detail ->> 'days_inpatient'::text))::integer, (sum(((i.item ->> 'cost'::text))::numeric))
+        ->  Append  (cost=100.00..3193.02 rows=2493 width=148)
+              ->  Foreign Scan on north.claim  (cost=100.00..1216.89 rows=495 width=147)
+                    Output: claim.claim_id, claim.detail
+                    Remote SQL: SELECT claim_id, detail FROM public.claim WHERE ((detail @@ '($."days_inpatient" >= 5)'::jsonpath)) AND ((claim_type = 'health'))
+              ->  Seq Scan on public.claim claim_1  (cost=0.00..427.66 rows=438 width=147)
+                    Output: claim_1.claim_id, claim_1.detail
+                    Filter: ((claim_1.detail @@ '($."days_inpatient" >= 5)'::jsonpath) AND (claim_1.claim_type = 'health'::text))
+              ->  Foreign Scan on south.claim claim_2  (cost=100.00..1535.99 rows=1560 width=148)
+                    Output: claim_2.claim_id, claim_2.detail
+                    Remote SQL: SELECT claim_id, detail FROM public.claim WHERE ((detail @@ '($."days_inpatient" >= 5)'::jsonpath)) AND ((claim_type = 'health'))
+        ->  Aggregate  (cost=2.01..2.02 rows=1 width=32)
+              Output: sum(((i.item ->> 'cost'::text))::numeric)
+              Filter: (sum(((i.item ->> 'cost'::text))::numeric) > '20000000'::numeric)
+              ->  Function Scan on pg_catalog.jsonb_array_elements i  (cost=0.01..1.00 rows=100 width=32)
+                    Output: i.item
+                    Function Call: jsonb_array_elements((claim.detail -> 'items'::text))

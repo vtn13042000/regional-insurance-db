@@ -41,8 +41,8 @@ trên một station. *Control device* là nơi chạy `build.sh`.
 |---|---|
 | 0 — Config, build, transport | Xong. Đã verify trên hai machine thật (k = 2) |
 | 1 — Schema, load, check | Xong. Đã verify trên hai machine thật (k = 2), mini và lab |
-| 2 — Query, delay, bench | Đang thực hiện |
-| 3 — Entry UI, dashboard | Chưa bắt đầu |
+| 2 — Query, delay, bench | Xong. Đã verify trên hai machine thật (k = 2) |
+| 3 — Entry UI, dashboard | Đang thực hiện |
 | 4 — Sẵn sàng bảo vệ | Chưa bắt đầu |
 
 Chưa có lần chạy thật nào trên ba machine (k = 3); mới chỉ test phần resolve config cho trường hợp này.

@@ -1,0 +1,69 @@
+-- Q5 on central (machine A, 192.168.10.234:5433)
+-- EXPLAIN (ANALYZE, VERBOSE), delay off
+-- Q5  The same as Q4, from the relational tables claim_health and claim_health_item.
+SELECT ch.claim_id,
+       ch.days_inpatient::integer AS days_inpatient,
+       sum(i.cost)                AS total_cost
+FROM all_claim_health ch
+JOIN all_claim_health_item i ON i.claim_id = ch.claim_id
+WHERE ch.days_inpatient >= 5
+GROUP BY ch.claim_id, ch.days_inpatient
+HAVING sum(i.cost) > 20000000
+ORDER BY ch.claim_id;
+
+GroupAggregate  (cost=13521.95..59648.35 rows=686 width=42) (actual time=86.460..123.789 rows=3690.00 loops=1)
+  Output: claim_health.claim_id, (claim_health.days_inpatient)::integer, sum(claim_health_item.cost), claim_health.days_inpatient
+  Group Key: claim_health.claim_id, claim_health.days_inpatient
+  Filter: (sum(claim_health_item.cost) > '20000000'::numeric)
+  Rows Removed by Filter: 3633
+  Buffers: shared hit=149
+  ->  Merge Join  (cost=13521.95..45251.32 rows=1915257 width=11) (actual time=86.440..117.751 rows=18349.00 loops=1)
+        Output: claim_health.claim_id, claim_health.days_inpatient, claim_health_item.cost
+        Merge Cond: (claim_health.claim_id = claim_health_item.claim_id)
+        Buffers: shared hit=149
+        ->  Merge Append  (cost=335.80..2160.45 rows=7323 width=6) (actual time=5.523..11.996 rows=7323.00 loops=1)
+              Sort Key: claim_health.claim_id, claim_health.days_inpatient
+              Buffers: shared hit=24
+              ->  Foreign Scan on north.claim_health  (cost=100.00..873.49 rows=2783 width=6) (actual time=1.183..3.847 rows=2783.00 loops=1)
+                    Output: claim_health.claim_id, claim_health.days_inpatient
+                    Remote SQL: SELECT claim_id, days_inpatient FROM public.claim_health WHERE ((days_inpatient >= 5)) ORDER BY claim_id ASC NULLS LAST, days_inpatient ASC NULLS LAST
+              ->  Sort  (cost=135.77..139.01 rows=1294 width=6) (actual time=0.607..0.700 rows=1294.00 loops=1)
+                    Output: claim_health_1.claim_id, claim_health_1.days_inpatient
+                    Sort Key: claim_health_1.claim_id, claim_health_1.days_inpatient
+                    Sort Method: quicksort  Memory: 79kB
+                    Buffers: shared hit=24
+                    ->  Seq Scan on public.claim_health claim_health_1  (cost=0.00..68.89 rows=1294 width=6) (actual time=0.010..0.411 rows=1294.00 loops=1)
+                          Output: claim_health_1.claim_id, claim_health_1.days_inpatient
+                          Filter: (claim_health_1.days_inpatient >= 5)
+                          Rows Removed by Filter: 2297
+                          Buffers: shared hit=24
+              ->  Foreign Scan on south.claim_health claim_health_2  (cost=100.00..1053.28 rows=3246 width=6) (actual time=3.732..6.592 rows=3246.00 loops=1)
+                    Output: claim_health_2.claim_id, claim_health_2.days_inpatient
+                    Remote SQL: SELECT claim_id, days_inpatient FROM public.claim_health WHERE ((days_inpatient >= 5)) ORDER BY claim_id ASC NULLS LAST, days_inpatient ASC NULLS LAST
+        ->  Materialize  (cost=13186.15..14474.48 rows=52308 width=9) (actual time=80.906..98.412 rows=52304.00 loops=1)
+              Output: claim_health_item.cost, claim_health_item.claim_id
+              Storage: Memory  Maximum Storage: 17kB
+              Buffers: shared hit=125
+              ->  Merge Append  (cost=13186.15..14343.71 rows=52308 width=9) (actual time=80.903..91.541 rows=52304.00 loops=1)
+                    Sort Key: claim_health_item.claim_id
+                    Buffers: shared hit=125
+                    ->  Sort  (cost=6208.86..6259.86 rows=20402 width=9) (actual time=25.326..26.449 rows=20402.00 loops=1)
+                          Output: claim_health_item.cost, claim_health_item.claim_id
+                          Sort Key: claim_health_item.claim_id
+                          Sort Method: quicksort  Memory: 1406kB
+                          ->  Foreign Scan on north.claim_health_item  (cost=100.00..4748.44 rows=20402 width=9) (actual time=0.970..21.311 rows=20402.00 loops=1)
+                                Output: claim_health_item.cost, claim_health_item.claim_id
+                                Remote SQL: SELECT claim_id, cost FROM public.claim_health_item
+                    ->  Index Scan using claim_health_item_pkey on public.claim_health_item claim_health_item_1  (cost=0.29..373.34 rows=8937 width=9) (actual time=0.018..2.058 rows=8934.00 loops=1)
+                          Output: claim_health_item_1.cost, claim_health_item_1.claim_id
+                          Index Searches: 1
+                          Buffers: shared hit=125
+                    ->  Sort  (cost=6976.99..7034.41 rows=22969 width=9) (actual time=55.557..56.813 rows=22969.00 loops=1)
+                          Output: claim_health_item_2.cost, claim_health_item_2.claim_id
+                          Sort Key: claim_health_item_2.claim_id
+                          Sort Method: quicksort  Memory: 1486kB
+                          ->  Foreign Scan on south.claim_health_item claim_health_item_2  (cost=100.00..5313.18 rows=22969 width=9) (actual time=2.462..48.530 rows=22969.00 loops=1)
+                                Output: claim_health_item_2.cost, claim_health_item_2.claim_id
+                                Remote SQL: SELECT claim_id, cost FROM public.claim_health_item
+Planning Time: 0.270 ms
+Execution Time: 125.458 ms

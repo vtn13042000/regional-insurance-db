@@ -1,0 +1,74 @@
+-- Q1 on central (machine A, 192.168.10.234:5433)
+-- EXPLAIN (ANALYZE, VERBOSE), delay on
+-- Q1  Total premium per plan for northern policyholders, year 2025.
+-- Convention (plan 1.5): a policy belongs to 2025 when start_date is in [2025-01-01, 2026-01-01).
+-- One template, rendered by ridb/queries.py: {table} becomes the plain table on the reference and
+-- on north (the real Q1, no Foreign Scan), and all_<table> on the coordinator (comparison only).
+-- plan is replicated, so it is always read from the local copy.
+SELECT p.plan_code,
+       pl.name         AS plan_name,
+       pl.line,
+       count(*)        AS policies,
+       sum(p.premium)  AS total_premium
+FROM all_policy p
+JOIN all_policyholder h ON h.holder_id = p.holder_id
+JOIN plan pl          ON pl.plan_code = p.plan_code
+WHERE h.home_region = 'north'
+  AND p.start_date >= DATE '2025-01-01'
+  AND p.start_date <  DATE '2026-01-01'
+GROUP BY p.plan_code, pl.name, pl.line
+ORDER BY p.plan_code;
+
+Sort  (cost=9701.78..9714.28 rows=5000 width=78) (actual time=337.800..337.806 rows=25.00 loops=1)
+  Output: policy.plan_code, pl.name, pl.line, (count(*)), (sum(policy.premium))
+  Sort Key: policy.plan_code
+  Sort Method: quicksort  Memory: 26kB
+  Buffers: shared hit=51
+  ->  HashAggregate  (cost=9332.09..9394.59 rows=5000 width=78) (actual time=337.742..337.775 rows=25.00 loops=1)
+        Output: policy.plan_code, pl.name, pl.line, count(*), sum(policy.premium)
+        Group Key: policy.plan_code, pl.name, pl.line
+        Batches: 1  Memory Usage: 161kB
+        Buffers: shared hit=51
+        ->  Merge Join  (cost=6902.44..8232.74 rows=87948 width=43) (actual time=330.837..335.598 rows=7071.00 loops=1)
+              Output: policy.plan_code, pl.name, pl.line, policy.premium
+              Merge Cond: (policy.holder_id = policyholder.holder_id)
+              Buffers: shared hit=51
+              ->  Sort  (cost=4459.24..4464.79 rows=2217 width=47) (actual time=324.504..325.851 rows=17742.00 loops=1)
+                    Output: policy.plan_code, policy.premium, policy.holder_id, pl.name, pl.line
+                    Sort Key: policy.holder_id
+                    Sort Method: quicksort  Memory: 1954kB
+                    Buffers: shared hit=51
+                    ->  Hash Join  (cost=101.56..4336.04 rows=2217 width=47) (actual time=2.636..316.336 rows=17742.00 loops=1)
+                          Output: policy.plan_code, policy.premium, policy.holder_id, pl.name, pl.line
+                          Inner Unique: true
+                          Hash Cond: (policy.plan_code = pl.plan_code)
+                          Buffers: shared hit=51
+                          ->  Append  (cost=100.00..4286.93 rows=17736 width=14) (actual time=2.602..311.014 rows=17742.00 loops=1)
+                                Buffers: shared hit=50
+                                ->  Foreign Scan on north.policy  (cost=100.00..1948.50 rows=7054 width=14) (actual time=2.601..15.478 rows=7071.00 loops=1)
+                                      Output: policy.plan_code, policy.premium, policy.holder_id
+                                      Remote SQL: SELECT holder_id, plan_code, premium FROM public.policy WHERE ((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))
+                                ->  Seq Scan on public.policy policy_1  (cost=0.00..151.75 rows=3011 width=14) (actual time=0.012..0.977 rows=3004.00 loops=1)
+                                      Output: policy_1.plan_code, policy_1.premium, policy_1.holder_id
+                                      Filter: ((policy_1.start_date >= '2025-01-01'::date) AND (policy_1.start_date < '2026-01-01'::date))
+                                      Rows Removed by Filter: 3779
+                                      Buffers: shared hit=50
+                                ->  Foreign Scan on south.policy policy_2  (cost=100.00..2098.01 rows=7671 width=14) (actual time=63.341..292.939 rows=7667.00 loops=1)
+                                      Output: policy_2.plan_code, policy_2.premium, policy_2.holder_id
+                                      Remote SQL: SELECT holder_id, plan_code, premium FROM public.policy WHERE ((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))
+                          ->  Hash  (cost=1.25..1.25 rows=25 width=38) (actual time=0.026..0.028 rows=25.00 loops=1)
+                                Output: pl.name, pl.line, pl.plan_code
+                                Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                Buffers: shared hit=1
+                                ->  Seq Scan on public.plan pl  (cost=0.00..1.25 rows=25 width=38) (actual time=0.013..0.017 rows=25.00 loops=1)
+                                      Output: pl.name, pl.line, pl.plan_code
+                                      Buffers: shared hit=1
+              ->  Sort  (cost=2443.19..2463.03 rows=7934 width=4) (actual time=6.325..6.772 rows=9902.00 loops=1)
+                    Output: policyholder.holder_id
+                    Sort Key: policyholder.holder_id
+                    Sort Method: quicksort  Memory: 193kB
+                    ->  Foreign Scan on north.policyholder  (cost=100.00..1929.32 rows=7934 width=4) (actual time=1.175..5.949 rows=7934.00 loops=1)
+                          Output: policyholder.holder_id
+                          Remote SQL: SELECT holder_id FROM public.policyholder WHERE ((home_region = 'north'))
+Planning Time: 0.380 ms
+Execution Time: 399.181 ms

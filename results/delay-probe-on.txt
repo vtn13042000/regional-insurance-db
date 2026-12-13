@@ -1,0 +1,16 @@
+delay: on (configured delay_ms = 30; delayed destinations: 192.168.10.235)
+central container (85a335819d14582564e9592aa587ec32094d54ffb731dc8384981123fbb08168) tc on eth0:
+  qdisc prio 1: root refcnt 25 bands 4 priomap 1 2 2 2 1 2 0 0 1 1 1 1 1 1 1 1
+  qdisc netem 40: parent 1:4 limit 1000 delay 30ms
+  filter parent 1: protocol ip pref 1 u32 chain 0 
+  filter parent 1: protocol ip pref 1 u32 chain 0 fh 800: ht divisor 1 
+  filter parent 1: protocol ip pref 1 u32 chain 0 fh 800::800 order 2048 key ht 800 bkt 0 flowid 1:4 not_in_hw 
+    match c0a80aeb/ffffffff at 16
+probe: median of 5 timings after 1 warm-up, in ms (one session per line)
+  central container -> north (A 192.168.10.234:5434) SELECT 1                       0.1 ms
+  central container -> south (B 192.168.10.235:5435) SELECT 1                      30.5 ms
+  central -> north (A) postgres_fdw: SELECT 1 FROM north.policyholder LIMIT 1       0.3 ms
+  central -> south (B) postgres_fdw: SELECT 1 FROM south.policyholder LIMIT 1     152.6 ms
+  machine A host -> north (A 192.168.10.234:5434) SELECT 1                          0.0 ms
+  machine A host -> south (B 192.168.10.235:5435) SELECT 1                          0.5 ms
+  machine A host -> machine B: ssh asus@192.168.10.235 true                       326.1 ms

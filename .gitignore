@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 .DS_Store
 datagen/de05_insurance/output/
+results/.bench/

@@ -1,0 +1,886 @@
+{
+  "generated_at": "2026-12-13T16:15:44Z",
+  "dataset": "lab",
+  "load_id": "32068b0ba92a",
+  "deploy": {
+    "k": 2,
+    "placement": {
+      "central": "A",
+      "north": "A",
+      "south": "B",
+      "reference": "A"
+    },
+    "hosts": {
+      "A": "192.168.10.234",
+      "B": "192.168.10.235"
+    },
+    "delay_ms": 30,
+    "fdw_fetch_size": 1000,
+    "delayed_stations": [
+      "south"
+    ]
+  },
+  "method": "each (query, client) on its own new connection, 5 runs, first discarded, median of runs 2-5; client wall time of execute + fetch all rows, from the tools container on central's machine. Sequence: delay off, measure; delay on, measure; delay off.",
+  "q3_params": {
+    "office_id": 27,
+    "office_name": "Văn phòng Miền Nam 9",
+    "month": "2025-01",
+    "cross_region_claims": 14,
+    "claims": 135,
+    "chosen_by": "rule",
+    "rule": "southern office and month with the most cross-region claims (generator rows only), ties: lowest office_id, then earliest month",
+    "dataset": "lab"
+  },
+  "N1": {
+    "source": "row counts read directly on each station (no postgres_fdw) and on the reference",
+    "tables": {
+      "plan": {
+        "north": 25,
+        "central": 25,
+        "south": 25,
+        "kind": "replicated (full copy on every station)",
+        "sum_of_fragments": null,
+        "reference": 25,
+        "summary_json": 25,
+        "copies_equal_reference": true
+      },
+      "office": {
+        "north": 30,
+        "central": 30,
+        "south": 30,
+        "kind": "replicated (full copy on every station)",
+        "sum_of_fragments": null,
+        "reference": 30,
+        "summary_json": 30,
+        "copies_equal_reference": true
+      },
+      "policyholder": {
+        "north": 7934,
+        "central": 3389,
+        "south": 8677,
+        "kind": "fragmented",
+        "sum_of_fragments": 20000,
+        "reference": 20000,
+        "summary_json": 20000,
+        "share": {
+          "north": 0.3967,
+          "central": 0.1694,
+          "south": 0.4339
+        },
+        "sum_equals_reference": true
+      },
+      "policy": {
+        "north": 15944,
+        "central": 6783,
+        "south": 17273,
+        "kind": "fragmented",
+        "sum_of_fragments": 40000,
+        "reference": 40000,
+        "summary_json": 40000,
+        "share": {
+          "north": 0.3986,
+          "central": 0.1696,
+          "south": 0.4318
+        },
+        "sum_equals_reference": true
+      },
+      "claim": {
+        "north": 23796,
+        "central": 10311,
+        "south": 25893,
+        "kind": "fragmented",
+        "sum_of_fragments": 60000,
+        "reference": 60000,
+        "summary_json": 60000,
+        "share": {
+          "north": 0.3966,
+          "central": 0.1719,
+          "south": 0.4315
+        },
+        "sum_equals_reference": true
+      },
+      "claim_motor": {
+        "north": 10784,
+        "central": 4639,
+        "south": 11532,
+        "kind": "fragmented",
+        "sum_of_fragments": 26955,
+        "reference": 26955,
+        "summary_json": 26955,
+        "share": {
+          "north": 0.4001,
+          "central": 0.1721,
+          "south": 0.4278
+        },
+        "sum_equals_reference": true
+      },
+      "claim_motor_part": {
+        "north": 26962,
+        "central": 11574,
+        "south": 28757,
+        "kind": "fragmented",
+        "sum_of_fragments": 67293,
+        "reference": 67293,
+        "summary_json": 67293,
+        "share": {
+          "north": 0.4007,
+          "central": 0.172,
+          "south": 0.4273
+        },
+        "sum_equals_reference": true
+      },
+      "claim_health": {
+        "north": 8124,
+        "central": 3591,
+        "south": 9148,
+        "kind": "fragmented",
+        "sum_of_fragments": 20863,
+        "reference": 20863,
+        "summary_json": 20863,
+        "share": {
+          "north": 0.3894,
+          "central": 0.1721,
+          "south": 0.4385
+        },
+        "sum_equals_reference": true
+      },
+      "claim_health_item": {
+        "north": 20402,
+        "central": 8937,
+        "south": 22969,
+        "kind": "fragmented",
+        "sum_of_fragments": 52308,
+        "reference": 52308,
+        "summary_json": 52308,
+        "share": {
+          "north": 0.39,
+          "central": 0.1709,
+          "south": 0.4391
+        },
+        "sum_equals_reference": true
+      },
+      "claim_property": {
+        "north": 4888,
+        "central": 2081,
+        "south": 5213,
+        "kind": "fragmented",
+        "sum_of_fragments": 12182,
+        "reference": 12182,
+        "summary_json": 12182,
+        "share": {
+          "north": 0.4012,
+          "central": 0.1708,
+          "south": 0.4279
+        },
+        "sum_equals_reference": true
+      }
+    },
+    "holders_by_region_summary_json": {
+      "north": 7934,
+      "central": 3389,
+      "south": 8677
+    }
+  },
+  "N2": {
+    "Q1@north": {
+      "stations_touched": [
+        "north"
+      ],
+      "foreign_scans": [],
+      "local_scans": [
+        "Seq Scan policy",
+        "Seq Scan policyholder",
+        "Seq Scan plan"
+      ],
+      "has_foreign_scan": false,
+      "explain_file": "explain/q1_north.txt"
+    },
+    "Q1@central": {
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ],
+      "foreign_scans": [
+        {
+          "station": "north",
+          "relations": "north.policy",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, plan_code, premium FROM public.policy WHERE ((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))",
+          "pushed_down_where": "((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))",
+          "filter_on_coordinator": null,
+          "actual_rows": 7071,
+          "rows_fetched": 7071,
+          "loops": 1,
+          "fetch_round_trips": 8,
+          "round_trips_estimate": 10
+        },
+        {
+          "station": "south",
+          "relations": "south.policy",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, plan_code, premium FROM public.policy WHERE ((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))",
+          "pushed_down_where": "((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))",
+          "filter_on_coordinator": null,
+          "actual_rows": 7667,
+          "rows_fetched": 7667,
+          "loops": 1,
+          "fetch_round_trips": 8,
+          "round_trips_estimate": 10
+        },
+        {
+          "station": "north",
+          "relations": "north.policyholder",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id FROM public.policyholder WHERE ((home_region = 'north'))",
+          "pushed_down_where": "((home_region = 'north'))",
+          "filter_on_coordinator": null,
+          "actual_rows": 7934,
+          "rows_fetched": 7934,
+          "loops": 1,
+          "fetch_round_trips": 8,
+          "round_trips_estimate": 10
+        }
+      ],
+      "local_scans": [
+        "Seq Scan policy",
+        "Seq Scan plan"
+      ],
+      "has_foreign_scan": true,
+      "round_trips_estimate_per_server": {
+        "north": 22,
+        "south": 12
+      },
+      "explain_file": "explain/q1_central.txt"
+    },
+    "Q2@central": {
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ],
+      "foreign_scans": [
+        {
+          "station": "north",
+          "relations": "north.policyholder",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, home_region FROM public.policyholder",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 7934,
+          "rows_fetched": 7934,
+          "loops": 1,
+          "fetch_round_trips": 8,
+          "round_trips_estimate": 10
+        },
+        {
+          "station": "south",
+          "relations": "south.policyholder",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, home_region FROM public.policyholder",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 8677,
+          "rows_fetched": 8677,
+          "loops": 1,
+          "fetch_round_trips": 9,
+          "round_trips_estimate": 11
+        },
+        {
+          "station": "north",
+          "relations": "north.policy",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, premium FROM public.policy WHERE ((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))",
+          "pushed_down_where": "((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))",
+          "filter_on_coordinator": null,
+          "actual_rows": 7071,
+          "rows_fetched": 7071,
+          "loops": 1,
+          "fetch_round_trips": 8,
+          "round_trips_estimate": 10
+        },
+        {
+          "station": "south",
+          "relations": "south.policy",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, premium FROM public.policy WHERE ((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))",
+          "pushed_down_where": "((start_date >= '2025-01-01')) AND ((start_date < '2026-01-01'))",
+          "filter_on_coordinator": null,
+          "actual_rows": 7667,
+          "rows_fetched": 7667,
+          "loops": 1,
+          "fetch_round_trips": 8,
+          "round_trips_estimate": 10
+        },
+        {
+          "station": "north",
+          "relations": "north.claim",
+          "operation": "Select",
+          "remote_sql": "SELECT policy_id, amount FROM public.claim WHERE ((claim_date >= '2025-01-01')) AND ((claim_date < '2026-01-01')) AND ((status = 'approved'))",
+          "pushed_down_where": "((claim_date >= '2025-01-01')) AND ((claim_date < '2026-01-01')) AND ((status = 'approved'))",
+          "filter_on_coordinator": null,
+          "actual_rows": 11156,
+          "rows_fetched": 11156,
+          "loops": 1,
+          "fetch_round_trips": 12,
+          "round_trips_estimate": 14
+        },
+        {
+          "station": "south",
+          "relations": "south.claim",
+          "operation": "Select",
+          "remote_sql": "SELECT policy_id, amount FROM public.claim WHERE ((claim_date >= '2025-01-01')) AND ((claim_date < '2026-01-01')) AND ((status = 'approved'))",
+          "pushed_down_where": "((claim_date >= '2025-01-01')) AND ((claim_date < '2026-01-01')) AND ((status = 'approved'))",
+          "filter_on_coordinator": null,
+          "actual_rows": 12082,
+          "rows_fetched": 12082,
+          "loops": 1,
+          "fetch_round_trips": 13,
+          "round_trips_estimate": 15
+        },
+        {
+          "station": "north",
+          "relations": "north.policyholder",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, home_region FROM public.policyholder",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 7934,
+          "rows_fetched": 7934,
+          "loops": 1,
+          "fetch_round_trips": 8,
+          "round_trips_estimate": 10
+        },
+        {
+          "station": "south",
+          "relations": "south.policyholder",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, home_region FROM public.policyholder",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 8677,
+          "rows_fetched": 8677,
+          "loops": 1,
+          "fetch_round_trips": 9,
+          "round_trips_estimate": 11
+        },
+        {
+          "station": "north",
+          "relations": "north.policy",
+          "operation": "Select",
+          "remote_sql": "SELECT policy_id, holder_id FROM public.policy",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 15944,
+          "rows_fetched": 15944,
+          "loops": 1,
+          "fetch_round_trips": 16,
+          "round_trips_estimate": 18
+        },
+        {
+          "station": "south",
+          "relations": "south.policy",
+          "operation": "Select",
+          "remote_sql": "SELECT policy_id, holder_id FROM public.policy",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 17273,
+          "rows_fetched": 17273,
+          "loops": 1,
+          "fetch_round_trips": 18,
+          "round_trips_estimate": 20
+        }
+      ],
+      "local_scans": [
+        "Index Scan policyholder",
+        "Seq Scan policy",
+        "Seq Scan claim",
+        "Index Scan policyholder",
+        "Seq Scan policy"
+      ],
+      "has_foreign_scan": true,
+      "round_trips_estimate_per_server": {
+        "north": 64,
+        "south": 69
+      },
+      "explain_file": "explain/q2_central.txt"
+    },
+    "Q3@central": {
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ],
+      "foreign_scans": [
+        {
+          "station": "north",
+          "relations": "north.policyholder",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, home_region FROM public.policyholder",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 7934,
+          "rows_fetched": 7934,
+          "loops": 1,
+          "fetch_round_trips": 8,
+          "round_trips_estimate": 10
+        },
+        {
+          "station": "south",
+          "relations": "south.policyholder",
+          "operation": "Select",
+          "remote_sql": "SELECT holder_id, home_region FROM public.policyholder",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 8677,
+          "rows_fetched": 8677,
+          "loops": 1,
+          "fetch_round_trips": 9,
+          "round_trips_estimate": 11
+        },
+        {
+          "station": "north",
+          "relations": "north.policy",
+          "operation": "Select",
+          "remote_sql": "SELECT policy_id, holder_id FROM public.policy",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 15944,
+          "rows_fetched": 15944,
+          "loops": 1,
+          "fetch_round_trips": 16,
+          "round_trips_estimate": 18
+        },
+        {
+          "station": "south",
+          "relations": "south.policy",
+          "operation": "Select",
+          "remote_sql": "SELECT policy_id, holder_id FROM public.policy",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 17273,
+          "rows_fetched": 17273,
+          "loops": 1,
+          "fetch_round_trips": 18,
+          "round_trips_estimate": 20
+        },
+        {
+          "station": "north",
+          "relations": "north.claim",
+          "operation": "Select",
+          "remote_sql": "SELECT claim_id, policy_id, office_id, claim_date, claim_type, amount, status FROM public.claim WHERE ((claim_date >= '2025-01-01')) AND ((claim_date < '2025-02-01')) AND ((office_id = 27))",
+          "pushed_down_where": "((claim_date >= '2025-01-01')) AND ((claim_date < '2025-02-01')) AND ((office_id = 27))",
+          "filter_on_coordinator": null,
+          "actual_rows": 9,
+          "rows_fetched": 9,
+          "loops": 1,
+          "fetch_round_trips": 1,
+          "round_trips_estimate": 3
+        },
+        {
+          "station": "south",
+          "relations": "south.claim",
+          "operation": "Select",
+          "remote_sql": "SELECT claim_id, policy_id, office_id, claim_date, claim_type, amount, status FROM public.claim WHERE ((claim_date >= '2025-01-01')) AND ((claim_date < '2025-02-01')) AND ((office_id = 27))",
+          "pushed_down_where": "((claim_date >= '2025-01-01')) AND ((claim_date < '2025-02-01')) AND ((office_id = 27))",
+          "filter_on_coordinator": null,
+          "actual_rows": 121,
+          "rows_fetched": 121,
+          "loops": 1,
+          "fetch_round_trips": 1,
+          "round_trips_estimate": 3
+        }
+      ],
+      "local_scans": [
+        "Index Scan policyholder",
+        "Seq Scan policy",
+        "Seq Scan office",
+        "Seq Scan claim"
+      ],
+      "has_foreign_scan": true,
+      "round_trips_estimate_per_server": {
+        "north": 33,
+        "south": 36
+      },
+      "explain_file": "explain/q3_central.txt"
+    },
+    "Q4@central": {
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ],
+      "foreign_scans": [
+        {
+          "station": "north",
+          "relations": "north.claim",
+          "operation": "Select",
+          "remote_sql": "SELECT claim_id, detail FROM public.claim WHERE ((detail @@ '($.\"days_inpatient\" >= 5)'::jsonpath)) AND ((claim_type = 'health'))",
+          "pushed_down_where": "((detail @@ '($.\"days_inpatient\" >= 5)'::jsonpath)) AND ((claim_type = 'health'))",
+          "filter_on_coordinator": null,
+          "actual_rows": 2783,
+          "rows_fetched": 2783,
+          "loops": 1,
+          "fetch_round_trips": 3,
+          "round_trips_estimate": 5
+        },
+        {
+          "station": "south",
+          "relations": "south.claim",
+          "operation": "Select",
+          "remote_sql": "SELECT claim_id, detail FROM public.claim WHERE ((detail @@ '($.\"days_inpatient\" >= 5)'::jsonpath)) AND ((claim_type = 'health'))",
+          "pushed_down_where": "((detail @@ '($.\"days_inpatient\" >= 5)'::jsonpath)) AND ((claim_type = 'health'))",
+          "filter_on_coordinator": null,
+          "actual_rows": 3246,
+          "rows_fetched": 3246,
+          "loops": 1,
+          "fetch_round_trips": 4,
+          "round_trips_estimate": 6
+        }
+      ],
+      "local_scans": [
+        "Seq Scan claim"
+      ],
+      "has_foreign_scan": true,
+      "round_trips_estimate_per_server": {
+        "north": 7,
+        "south": 8
+      },
+      "explain_file": "explain/q4_central.txt"
+    },
+    "Q5@central": {
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ],
+      "foreign_scans": [
+        {
+          "station": "north",
+          "relations": "north.claim_health",
+          "operation": "Select",
+          "remote_sql": "SELECT claim_id, days_inpatient FROM public.claim_health WHERE ((days_inpatient >= 5)) ORDER BY claim_id ASC NULLS LAST, days_inpatient ASC NULLS LAST",
+          "pushed_down_where": "((days_inpatient >= 5)) ORDER BY claim_id ASC NULLS LAST, days_inpatient ASC NULLS LAST",
+          "filter_on_coordinator": null,
+          "actual_rows": 2783,
+          "rows_fetched": 2783,
+          "loops": 1,
+          "fetch_round_trips": 3,
+          "round_trips_estimate": 5
+        },
+        {
+          "station": "south",
+          "relations": "south.claim_health",
+          "operation": "Select",
+          "remote_sql": "SELECT claim_id, days_inpatient FROM public.claim_health WHERE ((days_inpatient >= 5)) ORDER BY claim_id ASC NULLS LAST, days_inpatient ASC NULLS LAST",
+          "pushed_down_where": "((days_inpatient >= 5)) ORDER BY claim_id ASC NULLS LAST, days_inpatient ASC NULLS LAST",
+          "filter_on_coordinator": null,
+          "actual_rows": 3246,
+          "rows_fetched": 3246,
+          "loops": 1,
+          "fetch_round_trips": 4,
+          "round_trips_estimate": 6
+        },
+        {
+          "station": "north",
+          "relations": "north.claim_health_item",
+          "operation": "Select",
+          "remote_sql": "SELECT claim_id, cost FROM public.claim_health_item",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 20402,
+          "rows_fetched": 20402,
+          "loops": 1,
+          "fetch_round_trips": 21,
+          "round_trips_estimate": 23
+        },
+        {
+          "station": "south",
+          "relations": "south.claim_health_item",
+          "operation": "Select",
+          "remote_sql": "SELECT claim_id, cost FROM public.claim_health_item",
+          "pushed_down_where": null,
+          "filter_on_coordinator": null,
+          "actual_rows": 22969,
+          "rows_fetched": 22969,
+          "loops": 1,
+          "fetch_round_trips": 23,
+          "round_trips_estimate": 25
+        }
+      ],
+      "local_scans": [
+        "Seq Scan claim_health",
+        "Index Scan claim_health_item"
+      ],
+      "has_foreign_scan": true,
+      "round_trips_estimate_per_server": {
+        "north": 30,
+        "south": 33
+      },
+      "explain_file": "explain/q5_central.txt"
+    }
+  },
+  "N3": {
+    "Q1@north": {
+      "median_off_ms": 9.825,
+      "median_on_ms": 5.656,
+      "delta_ms": -4.169,
+      "delta_in_delay_units": -0.1,
+      "round_trips_to_delayed_servers_estimate": 0,
+      "stations_touched": [
+        "north"
+      ]
+    },
+    "Q1@central": {
+      "median_off_ms": 57.716,
+      "median_on_ms": 421.798,
+      "delta_ms": 364.082,
+      "delta_in_delay_units": 12.1,
+      "round_trips_to_delayed_servers_estimate": 12,
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ]
+    },
+    "Q2@central": {
+      "median_off_ms": 557.596,
+      "median_on_ms": 2655.07,
+      "delta_ms": 2097.474,
+      "delta_in_delay_units": 69.9,
+      "round_trips_to_delayed_servers_estimate": 69,
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ]
+    },
+    "Q3@central": {
+      "median_off_ms": 106.694,
+      "median_on_ms": 1204.827,
+      "delta_ms": 1098.133,
+      "delta_in_delay_units": 36.6,
+      "round_trips_to_delayed_servers_estimate": 36,
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ]
+    },
+    "Q4@central": {
+      "median_off_ms": 129.46,
+      "median_on_ms": 362.546,
+      "delta_ms": 233.086,
+      "delta_in_delay_units": 7.8,
+      "round_trips_to_delayed_servers_estimate": 8,
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ]
+    },
+    "Q5@central": {
+      "median_off_ms": 123.916,
+      "median_on_ms": 1129.581,
+      "delta_ms": 1005.665,
+      "delta_in_delay_units": 33.5,
+      "round_trips_to_delayed_servers_estimate": 33,
+      "stations_touched": [
+        "central",
+        "north",
+        "south"
+      ]
+    },
+    "probe_north@central": {
+      "median_off_ms": 0.31,
+      "median_on_ms": 0.592,
+      "delta_ms": 0.282,
+      "delta_in_delay_units": 0.0,
+      "round_trips_to_delayed_servers_estimate": 0,
+      "note": "START TRANSACTION, DECLARE, FETCH, CLOSE, COMMIT: 5 round trips per FDW query"
+    },
+    "probe_south@central": {
+      "median_off_ms": 1.592,
+      "median_on_ms": 153.019,
+      "delta_ms": 151.427,
+      "delta_in_delay_units": 5.0,
+      "round_trips_to_delayed_servers_estimate": 5,
+      "note": "START TRANSACTION, DECLARE, FETCH, CLOSE, COMMIT: 5 round trips per FDW query"
+    }
+  },
+  "N4": {
+    "definition": "cross-region claim: office.region <> policyholder.home_region; it is stored on the holder's station, not in the filing office's region",
+    "claims": 60000,
+    "cross_region_claims": 4264,
+    "rate": 0.0711,
+    "summary_json": {
+      "definition": "claim có office.region <> policyholder.home_region",
+      "rows": 4264,
+      "rate": 0.0711
+    },
+    "per_station": {
+      "north": {
+        "claims": 23796,
+        "cross_region": 1695,
+        "rate": 0.0712
+      },
+      "central": {
+        "claims": 10311,
+        "cross_region": 714,
+        "rate": 0.0692
+      },
+      "south": {
+        "claims": 25893,
+        "cross_region": 1855,
+        "rate": 0.0716
+      }
+    },
+    "claims_by_storing_station_then_office_region": {
+      "north": {
+        "central": 854,
+        "north": 22101,
+        "south": 841
+      },
+      "central": {
+        "central": 9597,
+        "north": 350,
+        "south": 364
+      },
+      "south": {
+        "central": 951,
+        "north": 904,
+        "south": 24038
+      }
+    },
+    "southern_office_claims": {
+      "total": 25243,
+      "stored_on": {
+        "north": 841,
+        "central": 364,
+        "south": 24038
+      },
+      "stored_outside_south": 1205,
+      "share_outside_south": 0.0477
+    },
+    "q3": {
+      "params": {
+        "office_id": 27,
+        "month": "2025-01"
+      },
+      "rows": 135,
+      "stored_on": {
+        "north": 9,
+        "central": 5,
+        "south": 121
+      },
+      "stored_outside_south": 14
+    },
+    "prediction_30pct": {
+      "label": "PREDICTION from a simple model, NOT measured",
+      "model": "every cross-region count scales by 0.30 / measured rate (0.0711) = x4.22, with the same spread over regions; the number of claims per office stays the same",
+      "scale_factor": 4.22,
+      "southern_office_claims_stored_outside_south": {
+        "measured": 1205,
+        "predicted": 5087,
+        "measured_share": 0.0477,
+        "predicted_share": 0.2015
+      },
+      "q3_rows_stored_outside_south": {
+        "measured": 14,
+        "predicted": 59,
+        "of_rows": 135
+      },
+      "what_does_not_change": "Q3 still touches all three stations, and it still pulls the policy and policyholder fragments through the all_* views; only the claim rows returned by north and central grow (more FETCH round trips once a scan passes a multiple of fdw_fetch_size)."
+    }
+  },
+  "N5": {
+    "method": "On the reference: temporary copies made with CREATE TEMP TABLE AS (fresh, no bloat, not vacuumed), primary keys added as in the schema, sizes from pg_relation_size / pg_total_relation_size / pg_indexes_size. The schema itself is not altered.",
+    "what_each_size_includes": {
+      "heap": "main fork of the table only (8 kB pages of tuples; no FSM/VM, no TOAST, no indexes)",
+      "toast": "the table's TOAST relation plus its index (out-of-line values > ~2 kB); 0 if none",
+      "indexes": "all indexes of the table: here only the primary-key B-tree",
+      "total": "heap + toast + indexes (pg_total_relation_size)",
+      "jsonb_side": "(claim_id integer, detail jsonb) for every claim, PK on claim_id. The claim header columns are not counted on either side",
+      "relational_side": "the five detail tables claim_motor, claim_motor_part, claim_health, claim_health_item, claim_property with their primary keys",
+      "gin": "one GIN index on detail, built after the load (no pending list); jsonb_ops (default, keys and values) and jsonb_path_ops (path hashes) measured separately",
+      "detail_bytes_sum": "sum of pg_column_size(detail): the stored jsonb values themselves",
+      "row_bytes_sum": "sum of pg_column_size(row): tuple data of the relational rows, no page overhead"
+    },
+    "jsonb": {
+      "heap": 11010048,
+      "toast": 8192,
+      "indexes": 1359872,
+      "total": 12378112,
+      "index_count": 1,
+      "rows": 60000,
+      "detail_bytes_sum": 8626275,
+      "detail_bytes_avg": 143.8
+    },
+    "relational": {
+      "tables": {
+        "claim_motor": {
+          "heap": 2097152,
+          "toast": 8192,
+          "indexes": 622592,
+          "total": 2727936,
+          "index_count": 1,
+          "rows": 26955,
+          "row_bytes_sum": 1648154
+        },
+        "claim_motor_part": {
+          "heap": 3145728,
+          "toast": 8192,
+          "indexes": 2146304,
+          "total": 5300224,
+          "index_count": 1,
+          "rows": 67293,
+          "row_bytes_sum": 2414402
+        },
+        "claim_health": {
+          "heap": 1572864,
+          "toast": 8192,
+          "indexes": 483328,
+          "total": 2064384,
+          "index_count": 1,
+          "rows": 20863,
+          "row_bytes_sum": 952429
+        },
+        "claim_health_item": {
+          "heap": 2621440,
+          "toast": 8192,
+          "indexes": 1376256,
+          "total": 4005888,
+          "index_count": 1,
+          "rows": 52308,
+          "row_bytes_sum": 1956233
+        },
+        "claim_property": {
+          "heap": 1048576,
+          "toast": 8192,
+          "indexes": 294912,
+          "total": 1351680,
+          "index_count": 1,
+          "rows": 12182,
+          "row_bytes_sum": 527577
+        }
+      },
+      "total": {
+        "heap": 10485760,
+        "toast": 40960,
+        "indexes": 4923392,
+        "total": 15450112,
+        "rows": 179601
+      }
+    },
+    "gin_index_bytes": {
+      "jsonb_ops": 3309568,
+      "jsonb_path_ops": 2498560
+    },
+    "jsonb_total_with_gin": {
+      "jsonb_ops": 15687680,
+      "jsonb_path_ops": 14876672
+    },
+    "ratio_jsonb_total_to_relational_total": 0.801
+  },
+  "delay_effect_visible_on_fdw_probe": true
+}
