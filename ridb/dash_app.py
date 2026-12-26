@@ -5,22 +5,36 @@ connection to that database's LAN address and published port (connect timeout 1 
 timeout, tcp_user_timeout). Nothing goes through central or postgres_fdw: the count query below
 runs on the station itself, on its local tables. A dead station only stalls its own thread.
 
-GET /            the page (refreshes every second)
-GET /api/state   tiles, summary against the reference, event log (JSON, for curl)
+This app is also the web app: every page it serves sits in the shared shell (ridb/shell.py:
+vertical navigation on the left, themes, icon, UTC+7 clock).
+
+GET /            Monitoring: overall status, station tiles, fragments vs reference, event log
+                 (refreshes every second)
+GET /api/state   tiles, summary against the reference, event log (JSON, for curl and scripts).
+                 `at` (and each event's `at`) is the date and time in UTC+7; the older `time`
+                 fields are kept as they were (HH:MM:SS in the container's zone, UTC).
+GET /entry       Add records: the entry page. Its API calls go to /entry/api/<name>, which this
+                 app passes on to the entry service over the compose network `apps` that the two
+                 app containers share (ENTRY_INTERNAL, default http://entry:8001), so the browser
+                 needs this one port only. The entry service keeps its own page and API on its port.
 
 The query page (/query, /api/query: an extra beyond the assignment) is a separate blueprint in
-ridb/query_app.py, registered below. It never touches the pollers; if it fails to load, the
-dashboard still runs.
+ridb/query_app.py, registered below, and so is Records (/records, /api/records/*: search, browse,
+find a row on each station) in ridb/records_app.py. Neither touches the pollers; if one fails to
+load, the dashboard still runs.
 """
+import http.client
 import logging
 import os
+import socket
 import threading
 import time
+import urllib.parse
 
 import psycopg
-from flask import Flask, jsonify
+from flask import Flask, Response, jsonify, redirect, request
 
-from ridb import config
+from ridb import clock, config, shell
 
 POLL_S = 0.5               # each poller's period
 # The entry writes the station first and the reference right after, and the pollers sample
@@ -48,8 +62,10 @@ def now():
 
 def event(svc, kind, text):
     with LOCK:
-        EVENTS.append({"t": round(now(), 3), "time": time.strftime("%H:%M:%S"), "station": svc,
-                       "kind": kind, "text": text})
+        t = now()
+        # `time` is kept as it was (container zone); `at` is what the page shows: date + UTC+7
+        EVENTS.append({"t": round(t, 3), "time": time.strftime("%H:%M:%S"), "at": clock.stamp(t),
+                       "station": svc, "kind": kind, "text": text})
         del EVENTS[:-200]
 
 
@@ -67,7 +83,8 @@ def connect(svc):
 def short(e):
     diag = getattr(e, "diag", None)
     msg = (diag.message_primary if diag is not None and diag.message_primary else str(e)).strip()
-    return (msg.splitlines() or [e.__class__.__name__])[-1][:200]
+    # the first line says what happened; libpq's further lines are hints
+    return ([l.strip() for l in msg.splitlines() if l.strip()] or [e.__class__.__name__])[0][:200]
 
 
 def poller(svc):
@@ -191,10 +208,14 @@ def api_state():
     t = now()
     for v in tiles.values():
         v["age_s"] = round(t - v["last_ok"], 2) if v["last_ok"] else None
-    return jsonify({"now": round(t, 3), "time": time.strftime("%H:%M:%S"), "poll_s": POLL_S,
-                    "tiles": tiles, "order": config.DB_SERVICES, "summary": summary(tiles),
-                    "events": events, "entry": "http://%s:%d/" % (CFG["machines"][CFG["apps_machine"]]["host"],
-                                                                   CFG["ports"]["entry"])})
+    res = jsonify({"now": round(t, 3), "time": time.strftime("%H:%M:%S"), "at": clock.stamp(t),
+                   "tz": clock.TZ_NAME, "poll_s": POLL_S,
+                   "tiles": tiles, "order": config.DB_SERVICES, "summary": summary(tiles),
+                   "events": events, "entry": "http://%s:%d/" % (CFG["machines"][CFG["apps_machine"]]["host"],
+                                                                  CFG["ports"]["entry"])})
+    # read-only state; lets the entry service's own page (other port) show the database list
+    res.headers["Access-Control-Allow-Origin"] = "*"
+    return res
 
 
 @app.get("/healthz")
@@ -202,63 +223,194 @@ def healthz():
     return "ok\n"
 
 
+@app.get("/favicon.ico")
+def favicon():
+    return Response(shell.ICON, mimetype="image/svg+xml", headers={"Cache-Control": "max-age=3600"})
+
+
 @app.get("/")
 def index():
-    return PAGE
+    return shell.wrap(PAGE, "monitor")
+
+
+# ---------------------------------------------------------------- Add records (/entry)
+# The databases are always reached over <LAN address>:<published port> (docker-compose.yml
+# explains why). This one hop is different on purpose: the dash and entry containers are both
+# on the compose network `apps` of central's machine, so the dashboard app calls the entry
+# service by its service name there. Going out to the published port instead would be the
+# "container to its own machine's published port over a shared bridge" path that the host
+# firewall drops.
+ENTRY_INTERNAL = os.environ.get("ENTRY_INTERNAL", "http://entry:8001").rstrip("/")
+ENTRY_CONNECT_S = 3        # name lookup + TCP connect: an absent entry service fails within this
+ENTRY_READ_S = 900         # a write can be long (N = 10,000 random claims)
+ENTRY_PAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry_page.html")
+ENTRY_API = {"GET": {"catalog", "sample", "policy-info", "status", "config"},
+             "POST": {"contract", "holder", "policy", "claim", "random"}}
+
+
+@app.get("/entry")
+def entry_page():
+    with open(ENTRY_PAGE, encoding="utf-8") as f:
+        return shell.wrap(f.read().replace("__API__", "/entry").replace("__DASH__", ""), "entry")
+
+
+@app.get("/entry/")
+def entry_slash():
+    return redirect("/entry", code=308)
+
+
+def entry_address():
+    """(host, port) of the entry service, the name resolved within ENTRY_CONNECT_S. The lookup
+    runs in its own thread because a resolver cannot be given a timeout, and on a LAN without
+    internet a lookup of a stopped container's name can wait for the upstream DNS."""
+    u = urllib.parse.urlsplit(ENTRY_INTERNAL)
+    host, port, box = u.hostname, u.port or 80, {}
+
+    def look():
+        try:
+            box["ip"] = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+        except OSError as e:
+            box["err"] = e
+
+    th = threading.Thread(target=look, daemon=True)
+    th.start()
+    th.join(ENTRY_CONNECT_S)
+    if "ip" in box:
+        return box["ip"], port
+    raise OSError("name '%s' not found" % host if "err" in box
+                  else "name lookup for '%s' did not finish in %d s" % (host, ENTRY_CONNECT_S))
+
+
+@app.route("/entry/api/<name>", methods=["GET", "POST"])
+def entry_api(name):
+    """Pass one entry API call on to the entry service and return its answer and status code
+    unchanged (200 written, 4xx refused, 409 same record again, 422 rolled back, 503 station
+    down). 502 if the service does not answer."""
+    if name not in ENTRY_API[request.method]:
+        return jsonify({"ok": False, "error": "unknown entry API call"}), 404
+    path = "/api/%s" % name
+    if request.query_string:
+        path += "?" + request.query_string.decode("ascii", "replace")
+    conn = None
+    try:
+        host, port = entry_address()
+        conn = http.client.HTTPConnection(host, port, timeout=ENTRY_CONNECT_S)
+        conn.connect()
+        conn.sock.settimeout(ENTRY_READ_S)
+        if request.method == "POST":
+            conn.request("POST", path, body=request.get_data(),
+                         headers={"Content-Type": request.content_type or "application/json"})
+        else:
+            conn.request("GET", path)
+        r = conn.getresponse()
+        return Response(r.read(), status=r.status, mimetype="application/json")
+    except (OSError, http.client.HTTPException) as e:
+        return jsonify({"ok": False, "entry_service": "down",
+                        "error": "The entry service does not answer (%s: %s). Nothing was written. "
+                                 "Start it with `make entry`." % (ENTRY_INTERNAL, e)}), 502
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard · trạm</title>
+<title>Monitoring · Regional Insurance DB</title>
+<!-- Monitoring page. Colours, base typography, the page header and the navigation come from
+     ridb/shell.py. No external resources. -->
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#667085;--line:#d9dde3;--up:#127a3e;--upbg:#e7f6ec;--down:#b42318;--downbg:#fdecea;--warn:#9a5b00}
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{padding:12px 16px;background:#1d2330;color:#fff;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
-header h1{font-size:17px;margin:0}header a{color:#9cc0ff}#clock{font-size:12px;color:#c7cbd4;font-variant-numeric:tabular-nums}
-.wrap{padding:12px 16px;display:grid;gap:12px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
-.tile{background:var(--card);border:2px solid var(--line);border-radius:8px;padding:10px 12px}
-.tile.up{border-color:var(--up);background:linear-gradient(var(--upbg),var(--card) 60px)}
-.tile.down{border-color:var(--down);background:var(--downbg)}
-.tile h2{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:center}
-.badge{font-size:12px;padding:1px 8px;border-radius:10px;color:#fff}.up .badge{background:var(--up)}.down .badge{background:var(--down)}.unknown .badge{background:#888}
-.meta{font-size:12px;color:var(--mute)}.err{font-size:12px;color:var(--down);margin-top:4px;word-break:break-word}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:2px 4px;text-align:right;font-size:13px}
-td:first-child,th:first-child{text-align:left}th{color:var(--mute);font-weight:500;border-bottom:1px solid var(--line)}
-.changed{background:#fff3c4;transition:background 0s}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto}
-.card h3{margin:0 0 6px;font-size:15px}.ok{color:var(--up)}.bad{color:var(--down);font-weight:600}.inc{color:var(--warn);font-weight:600}
-.ev{font-size:13px;max-height:340px;overflow-y:auto}.ev div{padding:2px 0;border-bottom:1px dashed #eee}
-.ev .lost{color:var(--down);font-weight:600}.ev .restored,.ev .connected{color:var(--up);font-weight:600}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.wrap{display:grid;gap:16px}
+.banner{border-radius:8px;padding:10px 14px;border:1px solid var(--line);border-left-width:6px;background:var(--card);display:flex;gap:4px 18px;flex-wrap:wrap;align-items:baseline;min-height:44px}
+.banner b{font-size:15px}.banner span{font-size:13px;color:var(--ink2)}
+.banner.good{background:var(--okbg);border-color:var(--okline);border-left-color:var(--ok-solid)}.banner.good b{color:var(--ok)}
+.banner.bad{background:var(--badbg);border-color:var(--badline);border-left-color:var(--bad-solid)}.banner.bad b{color:var(--bad)}
+.banner.mid{background:var(--warnbg);border-color:var(--warnline)}.banner.mid b{color:var(--warn)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--faint);border-radius:8px;padding:10px 12px 8px;min-width:0}
+.tile.up{border-top-color:var(--ok-solid)}
+.tile.down{background:var(--badbg);border-color:var(--badline);border-top-color:var(--bad-solid)}
+.tile h2{margin:0;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.tile h2 .sw{flex:0 0 10px;width:10px;height:10px;border-radius:2px}
+.tile h2 .badge{margin-left:auto}
+.badge{font-size:12px;font-weight:700;padding:1px 9px;border-radius:10px;white-space:nowrap;color:var(--card);background:var(--mute)}
+.up .badge{background:var(--ok-solid);color:var(--on-solid)}.down .badge{background:var(--bad-solid);color:var(--on-solid)}
+.meta{font-size:12px;color:var(--mute)}
+.tile .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.tile .st{font-size:12px;color:var(--mute);min-height:2.9em;margin-bottom:2px;word-break:break-word;font-variant-numeric:tabular-nums}
+.tile.down .st{color:var(--bad);font-weight:500}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:2px 4px;text-align:right;font-size:13px;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;border-bottom:1px solid var(--line)}
+#sum td{border-bottom:1px solid var(--line2);padding:3px 6px}#sum th{padding:3px 6px}
+td.changed{background:var(--hl)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.card h2{margin:0 0 8px;font-size:15px;font-weight:600;display:flex;gap:6px 12px;align-items:baseline;flex-wrap:wrap}
+.card h2 small{font-size:12px;font-weight:400;color:var(--mute)}
+.tblwrap{overflow-x:auto}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:700}.inc{color:var(--warn);font-weight:600}
+.ev{font-size:13px;max-height:372px;overflow-y:auto}
+.ev div{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:0 10px;padding:3px 2px;border-bottom:1px solid var(--line2)}
+.ev .t{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ev .s{font-weight:600;min-width:62px}
+.ev .lost .x{color:var(--bad);font-weight:600}.ev .restored .x,.ev .connected .x{color:var(--ok);font-weight:600}
+.ev .none{display:block;color:var(--mute)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;align-items:start}
+@media (max-width:520px){.two{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><h1>Dashboard · 3 trạm + reference</h1><span id="clock"></span><a id="entry" href="#">entry UI</a><a href="/query">query</a><a href="/figures">figures</a></header>
-<div class="wrap">
-<div class="tiles" id="tiles"></div>
+<header><h1>Monitoring · Giám sát</h1><span class="note" id="clock">loading…</span></header>
+<main class="wrap" id="main" tabindex="-1">
+<div class="banner" id="banner" role="status"><b>Loading…</b></div>
+<section class="tiles" id="tiles" aria-label="Databases: the three stations and the reference"></section>
 <div class="two">
-<div class="card"><h3>Tổng hợp / Summary: fragments vs reference</h3><table id="sum"></table>
-<p class="meta">Fragmented tables: north + central + south against the reference. If a station is down the total is shown as incomplete, not as a number. Right after a write the station and the reference are sampled at different moments: a difference shorter than 1.5 s is shown as "settling", a longer one as ≠. Read directly from each station, not through postgres_fdw.</p></div>
-<div class="card"><h3>Sự kiện / Event log</h3><div class="ev" id="ev"></div></div>
-</div></div>
+<section class="card" aria-labelledby="h-sum"><h2 id="h-sum">Fragments vs reference · Tổng hợp</h2>
+<div class="tblwrap"><table id="sum"></table></div>
+<p class="meta">Fragmented tables: north + central + south against the reference. If a station is down the total is shown as incomplete, not as a number. Right after a write the station and the reference are sampled at different moments: a difference shorter than 1.5 s is shown as "settling", a longer one as ≠. Read directly from each station, not through postgres_fdw.</p></section>
+<section class="card" aria-labelledby="h-ev"><h2 id="h-ev">Event log · Sự kiện <small id="evtz"></small></h2>
+<div class="ev" id="ev" role="log" aria-live="off" aria-labelledby="h-ev" tabindex="0"></div></section>
+</div></main>
 <script>
-const $=s=>document.querySelector(s);let last={};
+const $=s=>document.querySelector(s);let last={};const shown={};
 const fmt=n=>n==null?'—':n.toLocaleString('en-US');
-function tile(s,v){const c=v.counts||{};const rows=Object.keys(c).map(t=>{const ch=last[s]&&last[s][t]!==undefined&&last[s][t]!==c[t];
- return '<tr><td>'+t+'</td><td class="'+(ch?'changed':'')+'">'+fmt(c[t])+'</td></tr>';}).join('');
- const st=v.state==='up'?'UP':v.state==='down'?'DOWN':'…';
- return '<div class="tile '+v.state+'"><h2>'+s+'<span class="badge">'+st+'</span></h2>'+
- '<div class="meta">machine '+v.machine+' · '+v.address+(v.ms!=null&&v.state==='up'?' · '+v.ms+' ms':'')+'</div>'+
- (v.state==='down'?'<div class="err">'+(v.error||'')+'<br>down for '+Math.round(Date.now()/1000-v.since)+' s; last data '+(v.age_s!=null?v.age_s+' s ago':'never')+'</div>':'')+
- '<table><tr><th>table</th><th>rows'+(v.state==='down'?' (last seen)':'')+'</th></tr>'+rows+'</table></div>';}
-function render(j){$('#clock').textContent='updated '+j.time+' · pollers every '+j.poll_s+' s';$('#entry').href=j.entry;
- $('#tiles').innerHTML=j.order.filter(s=>j.tiles[s]).map(s=>tile(s,j.tiles[s])).join('');
- const sm=j.summary;let h='<tr><th>table</th><th>north</th><th>central</th><th>south</th><th>total</th><th>reference</th><th></th></tr>';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// the page is redrawn every second: touch the DOM only where the content changed, so nothing
+// jumps, a text selection survives and the event log keeps its scroll position
+function put(sel,h){if(shown[sel]!==h){$(sel).innerHTML=h;shown[sel]=h;}}
+function tile(s,v,now){const c=v.counts||{},up=v.state==='up',down=v.state==='down';
+ const rows=Object.keys(c).map(t=>{const ch=last[s]&&last[s][t]!==undefined&&last[s][t]!==c[t];
+  return '<tr><td>'+esc(t)+'</td><td class="'+(ch?'changed':'')+'">'+fmt(c[t])+'</td></tr>';}).join('');
+ const badge=up?'<span aria-hidden="true">●</span> UP':down?'<span aria-hidden="true">✕</span> DOWN':'… connecting';
+ const st=up?'answered in '+v.ms+' ms<br>up since '+RIDB.stamp(v.since*1000):down?esc(v.error||'no answer')+'<br>down for '+Math.max(0,Math.round(now-v.since))+' s · last data '+(v.age_s!=null?Math.round(v.age_s)+' s ago':'never'):'first connection…';
+ return '<h2><i class="sw" style="background:var(--'+esc(s)+')" aria-hidden="true"></i>'+esc(s)+'<span class="badge">'+badge+'</span></h2>'+
+ '<div class="meta" title="machine '+esc(v.machine)+' · '+esc(v.address)+'">machine '+esc(v.machine)+' · '+esc(v.address)+'</div><div class="st">'+st+'</div>'+
+ '<table><tr><th scope="col">table</th><th scope="col">rows'+(down?' (last seen)':'')+'</th></tr>'+rows+'</table>';}
+function render(j){const tz=j.tz||RIDB.tz;
+ put('#clock','updated '+esc(j.at||RIDB.stamp(j.now*1000))+' ('+esc(tz)+') · each database polled every '+j.poll_s+' s');banner(j);
+ const order=j.order.filter(s=>j.tiles[s]);
+ if(shown.order!==order.join()){$('#tiles').innerHTML=order.map(s=>'<article class="tile" id="tile-'+s+'" aria-label="'+s+'"></article>').join('');shown.order=order.join();
+  for(const k in shown)if(k.startsWith('#tile-'))delete shown[k];}
+ for(const s of order){const v=j.tiles[s],e=$('#tile-'+s),cls='tile '+(v.state==='up'?'up':v.state==='down'?'down':'unknown');if(e.className!==cls)e.className=cls;put('#tile-'+s,tile(s,v,j.now));}
+ const sm=j.summary;let h='<tr><th scope="col">table</th><th scope="col">north</th><th scope="col">central</th><th scope="col">south</th><th scope="col">total</th><th scope="col">reference</th><th scope="col">check</th></tr>';
  for(const r of sm.rows){const st=r.stations;const tot=r.kind==='replicated'?'3 copies':(r.total==null?'<span class="inc">incomplete</span>':fmt(r.total));
-  const flag=r.status==='ok'?'<span class="ok">= ✓</span>':r.status==='incomplete'?'<span class="inc">incomplete ('+sm.down.join(', ')+' down)</span>':r.status==='differs'?'<span class="bad">≠ ('+r.differs_for_s+' s)</span>':r.status==='settling'?'<span class="inc">settling…</span>':'<span class="inc">'+r.status+'</span>';
-  h+='<tr><td>'+r.table+'</td><td>'+fmt(st.north)+'</td><td>'+fmt(st.central)+'</td><td>'+fmt(st.south)+'</td><td>'+tot+'</td><td>'+fmt(r.reference)+'</td><td>'+flag+'</td></tr>';}
- $('#sum').innerHTML=h;
- $('#ev').innerHTML=j.events.slice().reverse().map(e=>'<div class="'+e.kind+'">'+e.time+' · <b>'+e.station+'</b> · '+e.text+'</div>').join('');
+  const flag=r.status==='ok'?'<span class="ok">= ✓</span>':r.status==='incomplete'?'<span class="inc">'+esc(sm.down.join(', '))+' down</span>':r.status==='differs'?'<span class="bad">≠ ('+r.differs_for_s+' s)</span>':r.status==='settling'?'<span class="inc">settling…</span>':'<span class="inc">'+esc(r.status)+'</span>';
+  h+='<tr><td>'+esc(r.table)+'</td><td>'+fmt(st.north)+'</td><td>'+fmt(st.central)+'</td><td>'+fmt(st.south)+'</td><td>'+tot+'</td><td>'+fmt(r.reference)+'</td><td>'+flag+'</td></tr>';}
+ put('#sum',h);
+ put('#evtz','date and time in '+esc(tz)+', newest first');
+ const mark={lost:'✕ ',restored:'✓ ',connected:'✓ '};
+ put('#ev',j.events.length?j.events.slice().reverse().map(e=>'<div class="'+esc(e.kind)+'"><span class="t">'+esc(e.at||RIDB.stamp(e.t*1000))+'</span><span class="s">'+esc(e.station)+'</span><span class="x">'+(mark[e.kind]||'')+esc(e.text)+'</span></div>').join(''):'<div class="none">No events yet.</div>');
  last={};for(const s in j.tiles)last[s]=j.tiles[s].counts||{};}
-async function tick(){try{const r=await fetch('/api/state',{cache:'no-store'});render(await r.json());}catch(e){$('#clock').textContent='dashboard server unreachable: '+e;}}
+function banner(j){const all=j.order.filter(s=>j.tiles[s]),down=all.filter(s=>j.tiles[s].state!=='up');
+ const rows=j.summary.rows,ok=rows.filter(r=>r.status==='ok').length,diff=rows.filter(r=>r.status==='differs').map(r=>r.table);
+ let cls,head,sub;
+ if(down.length){cls='bad';head='✕ '+down.length+' of '+all.length+' databases not reachable: '+down.join(', ');
+  sub='Totals are shown as incomplete while a database is down. The others keep working; writes to a station that is down are refused, not redirected.';}
+ else if(diff.length){cls='bad';head='✕ All '+all.length+' databases up, but '+diff.length+' table'+(diff.length>1?'s differ':' differs')+' from the reference: '+diff.join(', ');sub='north + central + south ≠ reference for longer than '+j.summary.settle_s+' s.';}
+ else if(ok<rows.length){cls='mid';head='… All '+all.length+' databases up · '+ok+' of '+rows.length+' tables confirmed, the rest settling';sub='A write reaches the station first and the reference right after.';}
+ else{cls='good';head='✓ All '+all.length+' databases up · all '+rows.length+' tables match the reference';sub='north + central + south = reference, read directly from each station.';}
+ const b=$('#banner');if(b.className!=='banner '+cls)b.className='banner '+cls;put('#banner','<b>'+esc(head)+'</b><span>'+esc(sub)+'</span>');}
+async function tick(){try{const r=await fetch('/api/state',{cache:'no-store'});render(await r.json());}
+ catch(e){put('#clock','no answer from the dashboard app since '+RIDB.stamp()+' ('+RIDB.tz+')');const b=$('#banner');b.className='banner bad';
+  put('#banner','<b>✕ The dashboard app does not answer</b><span>What is shown below is the last state received. '+esc(e)+'</span>');}}
 tick();setInterval(tick,1000);
 </script></body></html>"""
 
@@ -270,6 +422,15 @@ except Exception as _e:    # never let the extra break the dashboard
     import traceback
     traceback.print_exc()
     print("dashboard: query page disabled: %s" % _e, flush=True)
+
+
+try:                       # extra: Records (search, browse, find a row on each station)
+    from ridb import records_app
+    app.register_blueprint(records_app.bp)
+except Exception as _e:    # never let the extra break the dashboard
+    import traceback
+    traceback.print_exc()
+    print("dashboard: records page disabled: %s" % _e, flush=True)
 
 
 def main():

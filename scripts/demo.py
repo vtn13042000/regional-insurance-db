@@ -323,7 +323,7 @@ def d8(args):
     timed_tile(t0, s, "policyholder", before)
     ev = [e for e in state()["events"] if e["station"] == s and e["kind"] in ("lost", "restored")]
     for e in ev[-2:]:
-        print("   event %s %s: %s" % (e["time"], e["kind"], e["text"]))
+        print("   event %s %s: %s" % (e.get("at", e["time"]), e["kind"], e["text"]))   # at: date + UTC+7
     check([e["kind"] for e in ev[-2:]] == ["lost", "restored"], "event log shows lost then restored")
 
 
@@ -364,7 +364,7 @@ def refdown(args):
         time.sleep(0.2)
     check(ms["pending"] == 0, "queue drained %.1f s after the reference came back" % (time.time() - t0))
     for e in ms["log"][-3:]:
-        print("   mirror log %s %s" % (e["time"], e["text"]))
+        print("   mirror log %s %s" % (e.get("at", e["time"]), e["text"]))
 
 
 def main():

@@ -18,7 +18,8 @@ run has been done.**
 | **3 servers** | `central` (coordinator), reference, entry UI, dashboard | `north` | `south` |
 
 Ports are the same in both layouts: `central` 5433, `north` 5434, `south` 5435, reference 5436,
-entry UI 8001, dashboard and query page 8002.
+entry UI (the entry service) 8001; dashboard 8002, which is the web app: Monitoring, New contract,
+Records, Queries and Figures in one navigation.
 
 Placement is derived from the order of the `[machines.*]` tables in the config; nothing else has
 to be told. `python3 ridb/config.py --deploy <file> describe` prints the result without touching
@@ -33,7 +34,7 @@ any machine.
 | Software | Docker with compose v2, `make`, `bash`, `python3` ≥ 3.8, `ssh`, `tar`. Internet access for the first image build |
 | SSH | From the device that runs `build.sh` to every other server, with a key. Log in once by hand first, to accept the host key |
 | Database ports | Server A must reach every station's address and port (5433–5436 as placed). Stations never connect back to A or to each other |
-| UI ports | The presenter's browser must reach server A on 8001 and 8002 |
+| UI ports | The presenter's browser must reach server A on 8002 (the web app; its New contract page needs no other port). 8001 is the entry service: its own page and the API that `scripts/demo.py` calls |
 | Addresses | Each server's `host` is its LAN address, never `localhost` |
 
 ---
@@ -125,7 +126,8 @@ Because the three-server layout has not been run, do these first:
 3. `make delay-on`, `make delay-status` — both remote stations show as delayed; then `make delay-off`.
 4. `python3 scripts/demo.py d8 --station south` — the outage demo works with `south` on its own server.
 5. `make bench` — to have numbers for this layout; the committed `results/` are from two servers.
-6. Open the dashboard and the query page: each station should appear under its own machine.
+6. Open the web app (`http://<server A>:8002/`): on Monitoring and on Queries each station should
+   appear under its own machine.
 
 If any step fails and there is no time to fix it, fall back to the 2-server config, which is the
 verified one.

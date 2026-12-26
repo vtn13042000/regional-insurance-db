@@ -36,7 +36,7 @@ import time
 import psycopg
 from flask import Blueprint, Response, jsonify
 
-from ridb import bench, config, data, db, queries
+from ridb import bench, clock, config, data, db, queries, shell
 from ridb import query_app as qa
 from ridb.queries import QueryError
 
@@ -97,7 +97,7 @@ def measured_source(m):
         return None
     return {"kind": "measured",
             "label": "measured by make bench on %s, load %s, k = %s" % (
-                (m.get("generated_at") or "?")[:10], m.get("load_id"), (m.get("deploy") or {}).get("k")),
+                clock.day_of(m.get("generated_at")), m.get("load_id"), (m.get("deploy") or {}).get("k")),
             "generated_at": m.get("generated_at"), "load_id": m.get("load_id"),
             "dataset": m.get("dataset"), "k": (m.get("deploy") or {}).get("k"),
             "method": m.get("method")}
@@ -445,4 +445,4 @@ def api_n5():
 @bp.get("/figures")
 def page():
     with open(PAGE_FILE, encoding="utf-8") as f:
-        return Response(f.read(), mimetype="text/html")
+        return Response(shell.wrap(f.read(), "figures"), mimetype="text/html")

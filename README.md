@@ -48,8 +48,8 @@ Contents: [2 Architecture](#2-architecture-at-a-glance) ·
 | `north`, `central`, `south` | One PostgreSQL 18 container per region, database `insurance` | Placed by `deploy.toml` (section 5.3) |
 | Coordinator | The `central` station. It has a `postgres_fdw` server for `north` and `south`, a schema `north` and `south` with their eight fragmented tables as foreign tables, and one view `all_<table>` per fragmented table | With `central` |
 | Reference | A fourth PostgreSQL container with all the data, not fragmented. Used only to verify: by `make check`, `make query`, `make bench` and the dashboard summary. The entry UI copies every committed write into it | Machine 1 for k ≤ 3, machine 4 for k ≥ 4 |
-| Entry UI | Web form and JSON API on port 8001. Writes each new row directly to its station | Always on central's machine |
-| Dashboard | Web page on port 8002. One tile per station, read directly from each station | Always on central's machine |
+| Entry UI | The entry service: JSON API and a page on port 8001. Writes each new row directly to its station. The web app shows the same page as "New contract" (`/entry`) | Always on central's machine |
+| Dashboard | The web app on port 8002: Monitoring (one tile per station, read directly from each station), New contract, Records, Queries, Figures in one vertical navigation | Always on central's machine |
 | Tools container | `python:3.12-slim` with `psycopg` and `flask`. Runs all project Python: generator, loader, checks, queries, bench, the two UIs | Central's machine |
 
 Every database connection goes to a machine's **LAN address and published port**, also between
@@ -239,8 +239,10 @@ entry UI : http://192.168.1.10:8001/
 dashboard: http://192.168.1.10:8002/
 ```
 
-Then open the two URLs. The dashboard shows four green tiles (three stations and the reference)
-and every summary row `=`.
+Then open the dashboard URL: it is the web app, and its left navigation leads to every page
+(Monitoring, New contract, Records, Queries, Figures). Monitoring shows four green tiles (three
+stations and the reference) and every summary row `=`. The entry UI URL (port 8001) is the entry
+service: the same New contract page and the JSON API.
 
 **Reruns and data.**
 
@@ -650,15 +652,94 @@ client on machine B would also be delayed; no project component makes such a con
 Both run in the tools image on central's machine. `make entry` / `make dash` recreate the container
 (so it runs the current code) and wait until `http://<central host>:<port>/healthz` answers.
 
-### Entry UI — `http://<central host>:8001/`
+### The web app — `http://<central host>:8002/`
 
-- **Forms:** new policyholder, new policy for a holder, new claim for a policy, "add N random
-  rows". Choosing a claim type shows only that type's fields. The claim office and date are
-  prefilled with the Q3 office and month, so a new cross-region claim shows up in Q3.
-- **JSON API** (same rules, used by `scripts/demo.py`): `POST /api/holder`, `/api/policy`,
-  `/api/claim`, `/api/random`; `GET /api/catalog`, `/api/sample`, `/api/policy-info`,
-  `/api/status`, `/api/config`, `/healthz`. HTTP 200 = written; 400/404/422 = invalid or rolled
-  back; 503 = station unreachable.
+One web app on the dashboard port. Every page has the same vertical navigation on the left; the
+entry service on port 8001 stays a separate service with the same JSON API and its own page.
+
+| Navigation | Address | What it is |
+|---|---|---|
+| Operate → Monitoring | `http://<central host>:8002/` | Overall status, station tiles, fragments against the reference, event log |
+| Operate → New contract | `http://<central host>:8002/entry` | Add records: one contract, a claim, N random claims, single rows. The result shows the path of the record and "Find it" |
+| Operate → Records | `http://<central host>:8002/records` | Search customers, open a customer's contracts and claims, browse any table of any database (read-only) |
+| Analyse → Queries | `http://<central host>:8002/query` | Q1–Q5, retrieval graph, plan (extra) |
+| Analyse → Figures | `http://<central host>:8002/figures` | N1–N5 (extra) |
+
+- **One port for the browser.** The New contract page calls `/entry/api/<name>` on port 8002. The
+  web app passes each call on to the entry service and returns its answer and status code
+  unchanged. This hop uses the Compose network `apps` that the two app containers share on
+  central's machine (`http://entry:8001`); the databases are still reached only over
+  `<LAN address>:<published port>`. If the entry service is stopped, the page says so within
+  seconds (HTTP 502 from the pass-through) and recovers by itself when `make entry` has run.
+- **Sidebar.** Drag its right edge to resize it (184–420 px), or focus the edge and use the arrow
+  keys, Home, End; Enter or the button at the bottom collapses it to icons. Double-click resets.
+  The width and the collapsed state are kept in the browser (`localStorage`) and applied before
+  the page is drawn. Below 900 px the navigation becomes a bar on top. The sidebar also lists the
+  four databases with their state, read from `/api/state` every 2 s.
+- **Themes.** Atom One Light (default), Atom One Dark and Classic, chosen in the sidebar and kept
+  in the browser. Every colour of the pages is a CSS variable defined once per theme in
+  `ridb/shell.py` (`THEMES`). To add a theme, add one entry there and run
+  `python3 scripts/theme_check.py`: it measures the WCAG contrast of every text/background pair
+  (4.5:1 for text, 3:1 for control borders and focus rings) and that the four station colours stay
+  apart. A few colours of the Atom palettes are darkened for text so that they reach 4.5:1.
+- **Clock.** Every time the app shows is the date and time in **UTC+7**, whatever the zone of the
+  containers (UTC) or of the browser: the event log, the "updated" clock, result times, the
+  sidebar. `/api/state` keeps its `time` fields and adds `at` (`2026-12-26 21:04:17`) and `tz`.
+- **Icon.** A shield with three linked nodes, the larger one being central; inline SVG, also the
+  browser-tab icon. No page loads anything from outside the LAN.
+- The browser's settings are per address and port, so the page on port 8001 keeps its own theme
+  and sidebar width.
+
+### Entry UI — `http://<central host>:8001/` (the entry service; in the web app: New contract, `/entry`)
+
+- **Forms** (tabs of the New contract page; the same page is served at `:8001/`):
+  - **Contract**: one business record, the customer (name, birth year, home region) and the
+    contract (plan, dates, premium), or a contract for an existing customer found by name. One
+    request, `POST /api/contract`. The entry service decides the station from `home_region` and
+    writes the `policyholder` row and the `policy` row in **one local transaction** on that
+    station. Both rows live there (a policy is stored with its holder), so there is no
+    distributed transaction. A failing policy leaves no customer row.
+  - **Claim** on an existing policy, with the fields of its type. **Random claims** (N rows).
+    **Single rows · advanced**: holder only and policy only (`POST /api/holder`, `/api/policy`),
+    and the `force_fail` test hook.
+  - Every form has **Fill with random data** (valid values, different on each press; the contract
+    form can pin the region, the claim form the station of the policy). The claim office and date
+    start with the Q3 office and month, so a new cross-region claim shows up in Q3.
+- **The result of a write is the path of the record:** form → entry service (the routing rule,
+  e.g. `home_region = south → station south`) → the station (machine, address) and its
+  transaction **statement by statement** (`BEGIN`, the duplicate check, `nextval`, each `INSERT`
+  with ✓ or ✗ and the database's error text, `COMMIT` or `ROLLBACK`) → the rows written (table,
+  key, and `key mod 3`, which shows whose sequence made the key) → the reference mirror. A refused
+  write shows where the path stopped. Under it, **the record as stored**, read back from the
+  station: every table with its rows, and for a claim the `detail` **jsonb** document next to the
+  **relational** rows (`claim_motor` + `claim_motor_part`, `claim_health` + `claim_health_item`,
+  `claim_property`). Then **Find it**: the key is looked up directly on north, central, south,
+  through central (the three branches of `all_<table>`, with `stored_on`) and on the reference,
+  with the SQL that ran: the owning station returns the row, every other station 0 rows. A
+  **Next: … →** button jumps to the next form (holder → policy → claim) with the key filled in.
+- **One transaction, shown with real input.** A health claim that names the same item code twice
+  is not refused up front: the claim header, the `claim_health` row and the first items are
+  inserted, the primary key of `claim_health_item` refuses the second one, and the whole
+  transaction is rolled back (HTTP 422). The Claim tab has this as a one-click example, and the
+  result offers "remove the duplicate and send again". Repeated motor parts are still refused
+  before the database (400).
+- **The same record again is refused (HTTP 409).** A claim with the same policy, date, type,
+  amount and detail as one already stored, or a contract with the same customer (name, birth
+  year, region), plan and start date, is not written; the answer names the existing key. The
+  check runs inside the station's transaction behind an advisory lock, so two simultaneous
+  submits cannot both pass. A deliberate repeat is sent with `allow_duplicate: 1` (a button shown
+  after the 409). The same name, birth year and region alone is not an error: the form lists the
+  existing customers and lets you use one or continue with a new customer. `POST /api/policy`
+  and `/api/random` are not checked.
+- **JSON API** (same rules, used by `scripts/demo.py`): `POST /api/contract`, `/api/holder`,
+  `/api/policy`, `/api/claim`, `/api/random`; `GET /api/catalog`, `/api/sample`,
+  `/api/policy-info`, `/api/status`, `/api/config`, `/healthz`. HTTP 200 = written; 400/404 =
+  invalid; 409 = the same record again; 422 = rolled back by the database; 503 = station
+  unreachable. Every write answers with `steps`, the statements of its transaction.
+  ```bash
+  curl -s -X POST http://<central host>:8001/api/contract -H 'Content-Type: application/json' \
+    -d '{"full_name":"Trần Thị B","birth_year":1988,"home_region":"south","plan_code":"PL01","premium":4200000}'
+  ```
 - **Routing.** A holder goes to the station of its `home_region`. A policy or claim goes to the
   station that holds its parent, found by asking all three stations directly and in parallel
   (connect timeout 2 s). Parent on no station and all stations up: 404. Parent on no reachable
@@ -666,8 +747,8 @@ Both run in the tools image on central's machine. `make entry` / `make dash` rec
 - **Writes.** The key comes from the station's sequence (`nextval`). A claim, its `detail` JSON, its
   subtype row and its child rows are built from one validated input and written in **one
   transaction** on the owner station. A claim's type must match its policy's plan line.
-- **Result message:** station, machine and address, rows written, and `CROSS-REGION` when the office
-  region differs from the holder's region.
+- **Result message** (`message` in the JSON, first line of the result): station, machine and
+  address, rows written, and `CROSS-REGION` when the office region differs from the holder's region.
 - **Failures.** An unreachable target gives an error and **nothing is redirected** to another
   station. A forced detail-row error (`force_fail`) rolls back the whole claim; no header is left.
   If the connection drops during COMMIT, the UI reports committed, not committed or unknown after
@@ -685,15 +766,41 @@ Both run in the tools image on central's machine. `make entry` / `make dash` rec
   connection** to the LAN address (not through `postgres_fdw`): connect timeout 1 s, statement
   timeout 1.5 s, `tcp_user_timeout` 1.5 s, polling every 0.5 s. A dead station cannot stall the
   others. The page fetches `/api/state` every second.
-- **Tiles:** station, machine, address, green/red, row counts of all ten tables.
+- **Status line** on top: all databases up and all tables equal to the reference, or what is down,
+  or which table differs.
+- **Tiles:** station, machine, address, UP/DOWN (written, not only coloured), response time, "up
+  since", row counts of all ten tables.
 - **Summary:** per table, the sum of the fragments against the reference (`=`), or each replica
   against it. While a station is down the total shows `incomplete`, not a number. Right after a
   write a row can be `settling` for up to 1.5 s before it would be reported as differing.
-- **Event log:** new rows (from count changes), connection lost, connection restored.
+- **Event log:** new rows (from count changes), connection lost, connection restored, each with
+  its date and time in UTC+7.
 
 Measured (D7 and D8 runs, k = 2): a new row shows on its tile within about 0.5 s after the
 request started, plus up to 1 s of page refresh. A stopped station turns red 0.9 s after `make stop`
 starts and green again 1.5 s after `make start` starts.
+
+### Records — `http://<central host>:8002/records` (extra, beyond the assignment)
+
+Read-only. Code: `ridb/records_app.py` (a Flask blueprint of the web app) and
+`ridb/records_page.html`.
+
+- **Search customers** by name, birth year and home region. The name is matched as "contains",
+  ignoring letter case and Vietnamese accents on both sides (`nguyen van` finds "Nguyễn Văn An";
+  đ = d). "All stations" asks each station directly and in parallel and shows each one's answer;
+  one picked station shows `0 rows on <station>` for a customer of another region. Results give
+  `stored_on` and the machine. Opening a customer shows their contracts and each contract's
+  claims with the typed detail, all read on the owning station, with "New contract for this
+  customer" and "File a claim" links and the same "Find it".
+- **Browse tables:** a database (a station or the reference), one of the ten tables, a category
+  where the table has one (region, plan line, claim type, status), then the row count and one
+  page of rows.
+- **JSON API:** `GET /api/records/search`, `/customer`, `/browse`, `/find`, `/stored`,
+  `/random-customer`, `/meta`, for example
+  `curl 'http://<central host>:8002/api/records/find?table=policyholder&key=20054&on=north'`.
+- **Safety:** fixed, parametrised SELECTs only (no free SQL); the request chooses databases,
+  tables and categories from fixed lists; read-only sessions; connect timeout 2 s and statement
+  timeout 5 s, so a stopped station gives a clear message in about 2 s while the others answer.
 
 ### Query page — `http://<central host>:8002/query` (extra, beyond the assignment)
 
@@ -701,7 +808,7 @@ The assignment does not ask for this page. It shows in the browser what `make qu
 terminal, plus a picture of where the rows come from. It is served by the dashboard container
 (same port, no new container), but its code is separate (`ridb/query_app.py`, a Flask blueprint,
 and `ridb/query_page.html`). The dashboard pollers do not use it. If it fails to load, the
-dashboard still runs. Each page has links to the other two UIs.
+dashboard still runs. It sits in the same shell and navigation as the other pages.
 
 - **Controls:** Q1–Q5 (fixed queries only, no free SQL), where to run it (`central` = coordinator
   through the `all_*` views and `postgres_fdw`; `north` / `south` = that station's own tables
@@ -759,7 +866,7 @@ control device (machine A). A timed walk of all D1–D8 commands took 102.5 s of
 | D4 Q3 and the stations it touches | `make query Q=3 EXPLAIN=1`, and `make query Q=3 ON=south` (misses 14 rows) |
 | D5 Q4 = Q5 | `make query Q=4,5` |
 | D6 Delay | `make delay-on`, `make query Q=1`, `Q=2`, `Q=3`, `make delay-off`; numbers from `make bench` |
-| D7 Inserts | Entry UI by hand, or `python3 scripts/demo.py d7`; then `make query Q=3`, `make check` |
+| D7 Inserts | New contract page by hand (contract → trace → Find it on each station), or `python3 scripts/demo.py d7`; then `make query Q=3`, `make check` |
 | D8 Station outage | `python3 scripts/demo.py d8 --station south`; meanwhile `make query Q=1` (works), `make query Q=2` (fails) |
 
 For D8, stop `south` at k = 2 (machine B) and at k = 3 (machine C): `north` must stay up so that Q1
@@ -804,8 +911,13 @@ keeps working.
 │   ├── query.py                     make query
 │   ├── bench.py                     make bench: timings, EXPLAIN files, N1–N5
 │   ├── entry.py                     entry UI core: validation, routing, writes, replay
-│   ├── entry_app.py                 entry UI web app (Flask)
-│   ├── dash_app.py                  dashboard web app (Flask)
+│   ├── entry_app.py                 entry service (Flask): JSON API and its own page, port 8001
+│   ├── entry_page.html              the New contract page (served at /entry by the web app, at / by the entry service)
+│   ├── dash_app.py                  the web app (Flask), port 8002: Monitoring, /entry, pass-through to the entry service
+│   ├── shell.py                     shared shell of every page: navigation, THEMES, icon, UTC+7 clock, "Find it"
+│   ├── clock.py                     the one clock the app shows: date and time in UTC+7
+│   ├── records_app.py               Records at /records: search, drill-down, browse, find a row (read-only, extra)
+│   ├── records_page.html            its HTML/JS
 │   ├── query_app.py                 query page at /query on the dashboard port (extra)
 │   ├── query_page.html              its HTML/JS (SVG graph, plan tree; no external resources)
 │   ├── figures_app.py               figures N1-N5 view at /figures (extra; read-only)
@@ -816,6 +928,7 @@ keeps working.
 │   ├── ridb.sh                      host dispatcher: local or SSH, compose, delay, sync, preflight
 │   ├── preflight.sh                 per-machine checks; runs locally or over SSH
 │   ├── demo.py                      D7/D8 demo driver over the entry UI API
+│   ├── theme_check.py               WCAG contrast of every theme in ridb/shell.py (run after adding a theme)
 │   └── outage_test.sh               stop/start test on one open FDW session
 ├── tests/
 │   ├── config/*.toml, run.sh        resolver tests: bad_* must fail, ok_* must resolve

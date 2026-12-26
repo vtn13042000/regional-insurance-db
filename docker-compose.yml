@@ -7,6 +7,11 @@
 # outside client. On a shared network the same packet would instead go to docker-proxy
 # through the host INPUT chain, which a host firewall (ufw on machine A, policy DROP)
 # silently drops. A container still cannot reach its OWN published port this way.
+#
+# One exception, on purpose: the two app containers (entry, dash) share the network `apps`, and the
+# dashboard app passes the New contract page's API calls on to the entry service by its service
+# name there (http://entry:8001, ridb/dash_app.py). Both always run on central's machine, in the
+# same Compose project, for every placement. No database is reached this way.
 x-station: &station
   build:
     context: docker

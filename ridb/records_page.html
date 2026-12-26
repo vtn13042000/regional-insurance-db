@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Records · Regional Insurance DB</title>
+<!-- Records page (extra beyond the assignment), served by the dashboard app at /records:
+     search customers, drill down to contracts and claims, browse the tables of one database.
+     Read-only; the API is ridb/records_app.py (fixed SELECTs, no free SQL).
+     Colours, base typography, the page header, the navigation and the "Find it" widget come
+     from ridb/shell.py. No external resources. -->
+<style>
+.wrap{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:0}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 6px;overflow-x:auto}
+.tabs button{margin:0;padding:10px 12px 8px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--link);border-bottom-color:var(--link)}
+.tabs button:focus-visible{outline-offset:-2px}
+.panel{padding:14px 16px 16px}
+.where{font-size:13px;color:var(--mute);margin:0 0 10px}.where b{color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.ctl label{display:flex;flex-direction:column;font-size:12px;font-weight:600;color:var(--ink2);gap:3px}
+.ctl input,.ctl select{font:inherit;padding:6px 8px;border:1px solid var(--ctl);border-radius:5px;background:var(--card);color:var(--ink);min-width:0}
+.ctl input[type=number]{width:110px}#s-name{width:240px;max-width:100%}
+button{padding:7px 16px;border:1px solid transparent;border-radius:6px;background:var(--btn);color:var(--btn-ink);font:inherit;font-weight:600;cursor:pointer}
+button:disabled{background:var(--dis);color:var(--dis-ink);cursor:wait}
+button.ghost{background:var(--inset);color:var(--ink);font-weight:500;border-color:var(--ctl)}
+button.small,a.small{padding:3px 10px;font-size:12px}
+a.btn{display:inline-block;padding:3px 10px;font-size:12px;font-weight:600;border-radius:6px;border:1px solid var(--infoline);background:var(--accbg);color:var(--link);text-decoration:none;white-space:nowrap}
+.asked{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.asked .a{border:1px solid var(--line);border-left:5px solid var(--faint);border-radius:6px;padding:4px 10px;font-size:13px;background:var(--soft)}
+.asked .a.hit{border-color:var(--okline);border-left-color:var(--ok-solid);background:var(--okbg)}
+.asked .a.err{border-color:var(--badline);border-left-color:var(--bad-solid);background:var(--badbg);color:var(--bad);font-weight:500}
+.asked .a b{font-variant-numeric:tabular-nums}
+.meta{font-size:12px;color:var(--mute)}
+.msg{margin:12px 0 0;font-size:13px;color:var(--mute);min-height:1.45em}
+.err{background:var(--badbg);color:var(--bad);border:1px solid var(--badline);border-radius:6px;padding:6px 10px;margin:10px 0 0;word-break:break-word;font-weight:500}
+.tblwrap{overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:10px;max-height:560px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px;width:100%}
+th,td{padding:4px 9px;text-align:left;border-bottom:1px solid var(--line2);vertical-align:top;white-space:nowrap}
+th{position:sticky;top:0;background:var(--inset);color:var(--ink2);font-weight:600;z-index:1}
+td.n,th.n{text-align:right}
+td.wrapc{white-space:normal;word-break:break-word;min-width:260px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+tr.sel td{background:var(--accbg)}
+tr.pick{cursor:pointer}tr.pick:hover td{background:var(--soft)}
+code,.sql{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+details.sqlbox{margin-top:8px;font-size:12px}details.sqlbox summary{cursor:pointer;color:var(--link)}
+.sql{display:block;background:var(--inset);border-radius:6px;padding:6px 8px;margin:4px 0 0;white-space:pre-wrap;word-break:break-word;color:var(--ink2)}
+.cust{padding:14px 16px 16px}
+.cust h2{margin:0;font-size:17px;font-weight:600;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.cust .sub{margin:4px 0 0;color:var(--ink2);font-size:13px}
+.cust .acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.cust h3{margin:16px 0 0;font-size:14px;font-weight:600}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:0 8px;border-radius:9px;white-space:nowrap}
+.b-warn{background:var(--warnbg);color:var(--warn);border:1px solid var(--warnline)}
+.b-mute{background:var(--inset);color:var(--ink2);border:1px solid var(--ctl)}
+tr.claimrow td{background:var(--soft);font-size:12px}
+tr.claimrow td:first-child{padding-left:24px}
+.pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:13px}
+.pager input{width:80px;font:inherit;padding:3px 6px;border:1px solid var(--ctl);border-radius:5px;background:var(--card);color:var(--ink)}
+</style></head><body>
+<header><h1>Records · Tra cứu</h1>
+<span class="note">read-only · each database is asked directly over its own connection, not through central · fixed queries only</span></header>
+<main class="wrap" id="main" tabindex="-1">
+<section class="card" aria-label="Search and browse">
+<div class="tabs" role="tablist" aria-label="How to look">
+ <button type="button" role="tab" id="t-search" aria-controls="p-search" aria-selected="true">Search customers</button>
+ <button type="button" role="tab" id="t-browse" aria-controls="p-browse" aria-selected="false" tabindex="-1">Browse tables</button>
+</div>
+
+<div class="panel" role="tabpanel" id="p-search" aria-labelledby="t-search">
+<p class="where">Find a customer by <b>name</b> (contains; letter case and Vietnamese accents are ignored: <code>nguyen van</code> finds “Nguyễn Văn …”), <b>birth year</b> and <b>region</b>. With “all stations” each station is asked directly, in parallel, and the answer of each is shown. Leave everything empty for the newest customers.</p>
+<form id="f-search" class="ctl">
+ <button type="button" class="ghost" id="s-rnd" title="Fills the form with an existing customer picked at random; it does not search">Fill with random data</button>
+ <label for="s-name">Name contains<input id="s-name" type="search" autocomplete="off" maxlength="100" placeholder="e.g. nguyen van"></label>
+ <label for="s-year">Birth year<input id="s-year" type="number" min="1900" max="2100" placeholder="any"></label>
+ <label for="s-region">Home region<select id="s-region"><option value="">any</option><option>north</option><option>central</option><option>south</option></select></label>
+ <label for="s-on">Search on<select id="s-on"><option value="all">all stations (each asked directly)</option><option value="north">north only</option><option value="central">central only</option><option value="south">south only</option><option value="reference">reference (centralised copy)</option></select></label>
+ <button id="s-go">Search</button>
+</form>
+<div class="asked" id="s-asked" aria-live="polite"></div>
+<div class="msg" id="s-msg" role="status"></div>
+<div id="s-res"></div>
+</div>
+
+<div class="panel" role="tabpanel" id="p-browse" aria-labelledby="t-browse" hidden>
+<p class="where">The general view: pick a <b>database</b>, a <b>table</b> and, where the table has one, a <b>category</b>. Shows the row count and one page of rows, read on that database's own tables.</p>
+<form id="f-browse" class="ctl">
+ <button type="button" class="ghost" id="b-rnd" title="Picks a random database, table and category; it does not read">Fill with random data</button>
+ <label for="b-on">Database<select id="b-on"><option>north</option><option>central</option><option selected>south</option><option value="reference">reference (centralised copy)</option></select></label>
+ <label for="b-table">Table<select id="b-table"></select></label>
+ <span id="b-filters" class="ctl"></span>
+ <label for="b-order">Order<select id="b-order"><option value="asc">key ascending</option><option value="desc">newest keys first</option></select></label>
+ <label for="b-size">Rows per page<select id="b-size"><option>25</option><option>50</option><option>100</option></select></label>
+ <button id="b-go">Show</button>
+</form>
+<div class="msg" id="b-msg" role="status"></div>
+<div id="b-res"></div>
+</div>
+</section>
+
+<section class="card cust" id="cust" aria-live="polite" hidden></section>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const fmt=n=>n==null?'—':Number(n).toLocaleString('en-US');
+const ST=['north','central','south','reference'];
+function chip(s){return '<span class="stchip" style="background:var(--'+(ST.includes(s)?s:'ink2')+')">'+esc(s)+'</span>';}
+async function api(path){try{const r=await fetch('/api/records/'+path,{cache:'no-store'});const j=await r.json();j._status=r.status;return j;}
+ catch(e){return {ok:false,error:'the dashboard app did not answer ('+e+')',_status:0};}}
+const QS=new URLSearchParams(location.search);
+
+/* ---- tabs ---- */
+const TABS=[...document.querySelectorAll('[role=tab]')];
+function tab(id,focus){TABS.forEach(t=>{const on=t.id===id;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;document.getElementById(t.getAttribute('aria-controls')).hidden=!on;});
+ try{history.replaceState(null,'',location.pathname+location.search+'#'+id.slice(2));}catch(e){}
+ if(focus)document.getElementById(id).focus();}
+TABS.forEach((t,i)=>{t.addEventListener('click',()=>tab(t.id));
+ t.addEventListener('keydown',e=>{let n=null;if(e.key==='ArrowRight')n=TABS[(i+1)%TABS.length];else if(e.key==='ArrowLeft')n=TABS[(i+TABS.length-1)%TABS.length];
+  else if(e.key==='Home')n=TABS[0];else if(e.key==='End')n=TABS[TABS.length-1];if(n){e.preventDefault();tab(n.id,true);}});});
+
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(document.getElementById('t-'+h))tab('t-'+h);});
+
+/* ---- search ---- */
+function sqlBox(title,list){return '<details class="sqlbox"><summary>'+esc(title)+'</summary>'+list.map(x=>'<div class="meta" style="margin-top:6px">'+x[0]+'</div><code class="sql">'+esc(x[1])+'</code>').join('')+'</details>';}
+async function search(){const q=new URLSearchParams();const name=$('#s-name').value.trim(),year=$('#s-year').value.trim(),reg=$('#s-region').value,on=$('#s-on').value;
+ if(name)q.set('name',name);if(year)q.set('birth_year',year);if(reg)q.set('region',reg);q.set('on',on);
+ $('#s-go').disabled=true;$('#s-msg').textContent='asking '+(on==='all'?'each station':on)+'…';
+ const j=await api('search?'+q.toString());$('#s-go').disabled=false;
+ if(!j.asked){$('#s-asked').innerHTML='';$('#s-msg').textContent='';$('#s-res').innerHTML='<div class="err">'+esc(j.error||'no answer')+'</div>';return;}
+ $('#s-asked').innerHTML=j.asked.map(a=>a.ok?'<div class="a'+(a.matches?' hit':'')+'">'+chip(a.station)+' machine '+esc(a.machine)+' · <b>'+fmt(a.matches)+' row'+(a.matches===1?'':'s')+'</b> on '+esc(a.station)+' · '+a.ms+' ms</div>'
+   :'<div class="a err">'+chip(a.station)+' ✕ '+esc(a.error)+' · '+a.ms+' ms</div>').join('');
+ const crit=[name?'name contains “'+name+'”'+(j.criteria.name_folded!==name?' (compared as “'+j.criteria.name_folded+'”)':''):'',year?'born '+year:'',reg?'home region '+reg:''].filter(Boolean).join(', ')||'no criteria: the newest customers';
+ const bad=j.asked.filter(a=>!a.ok).map(a=>a.station);
+ $('#s-msg').textContent=fmt(j.matches)+' customer'+(j.matches===1?'':'s')+' found · '+crit+' · '+j.order+(j.matches>j.rows.length?' · showing the first '+j.rows.length+(on==='all'?' ('+j.limit_per_database+' per station)':''):'')+(bad.length?' · no answer from '+bad.join(', ')+', so its customers are missing here':'');
+ let h='';
+ if(j.rows.length){h='<div class="tblwrap"><table><caption class="sr">Customers found</caption><tr><th scope="col" class="n">holder_id</th><th scope="col">full name</th><th scope="col" class="n">birth year</th><th scope="col">home region</th><th scope="col" class="n">contracts</th><th scope="col">stored on</th><th scope="col"></th></tr>'+
+   j.rows.map(r=>'<tr class="pick" data-id="'+esc(r.holder_id)+'" data-on="'+esc(r.stored_on)+'"><td class="n">'+esc(r.holder_id)+'</td><td>'+esc(r.full_name)+'</td><td class="n">'+esc(r.birth_year)+'</td><td>'+esc(r.home_region)+'</td><td class="n">'+esc(r.contracts)+'</td><td>'+chip(r.stored_on)+' machine '+esc(r.machine)+'</td><td><button type="button" class="ghost small">Open</button></td></tr>').join('')+'</table></div>';}
+ else if(!bad.length||j.asked.some(a=>a.ok)){h='<p class="msg"><b>0 rows</b> on '+esc(j.asked.filter(a=>a.ok).map(a=>a.station).join(', '))+'.'+(on!=='all'&&on!=='reference'?' A customer is stored on the station of their home region only; search “all stations” to ask the others.':'')+'</p>';}
+ h+=sqlBox('SQL that ran on each database',j.asked.filter(a=>a.ok).map(a=>['on '+esc(a.station)+' (machine '+esc(a.machine)+', '+esc(a.address)+')',a.sql]));
+ $('#s-res').innerHTML=h;
+ $('#s-res').querySelectorAll('tr.pick').forEach(tr=>tr.addEventListener('click',()=>{$('#s-res').querySelectorAll('tr.sel').forEach(x=>x.classList.remove('sel'));tr.classList.add('sel');customer(tr.dataset.id);}));}
+$('#f-search').addEventListener('submit',e=>{e.preventDefault();search();});
+/* "Fill with random data": an existing customer picked at random on a random station, so the search finds something */
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+$('#s-rnd').onclick=async()=>{const j=await api('random-customer');
+ if(!j.full_name){$('#s-msg').textContent=j.error||'no customer could be read';return;}
+ const w=j.full_name.split(' ');$('#s-name').value=Math.random()<0.5?j.full_name:w.slice(0,2).join(' ');
+ $('#s-year').value=j.birth_year;$('#s-region').value=j.home_region;$('#s-on').value=pick(['all','all',j.station]);
+ $('#s-msg').textContent='Filled with an existing customer (holder '+j.holder_id+' on '+j.station+'). Edit if you like, then Search.';};
+
+/* ---- one customer: contracts and claims, read on the owning station ---- */
+function detail(d){if(!d||typeof d!=='object')return esc(d);
+ return Object.keys(d).map(k=>'<b>'+esc(k)+'</b> '+esc(Array.isArray(d[k])?d[k].map(x=>typeof x==='object'?Object.keys(x).map(y=>x[y]).join(':'):x).join(', '):d[k])).join(' · ');}
+async function customer(id){const box=$('#cust');box.hidden=false;box.innerHTML='<p class="meta">asking each station for holder '+esc(id)+'…</p>';
+ const j=await api('customer?holder_id='+encodeURIComponent(id));
+ const asked=(j.asked||[]).map(a=>a.ok?'<div class="a'+(a.rows?' hit':'')+'">'+chip(a.station)+' <b>'+a.rows+' row'+(a.rows===1?'':'s')+'</b> · '+a.ms+' ms</div>':'<div class="a err">'+chip(a.station)+' ✕ '+esc(a.error)+'</div>').join('');
+ if(!j.found){box.innerHTML='<h2>Holder '+esc(id)+'</h2><div class="asked">'+asked+'</div><div class="err">'+esc(j.message||j.error||'not found')+'</div>';return;}
+ const c=j.customer,s=j.stored_on;
+ let h='<h2>'+esc(c.full_name)+' <span class="meta">holder_id '+esc(c.holder_id)+' · born '+esc(c.birth_year)+' · home region '+esc(c.home_region)+'</span></h2>'+
+  '<p class="sub">Stored on '+chip(s.station)+' machine '+esc(s.machine)+' · '+esc(s.address)+'. Each station was asked for this holder_id:</p><div class="asked">'+asked+'</div>'+
+  '<div class="acts"><a class="btn" href="/entry?holder='+encodeURIComponent(c.holder_id)+'#contract">New contract for this customer →</a></div><div id="cfind"></div>';
+ if(j.error)h+='<div class="err">'+esc(j.error)+'</div>';
+ else{h+='<h3>Contracts <span class="meta">'+j.contracts.length+' on '+esc(s.station)+' · '+esc(j.read_on)+'</span></h3>';
+  if(!j.contracts.length)h+='<p class="meta">No contract yet.</p>';
+  else{h+='<div class="tblwrap"><table><caption class="sr">Contracts and their claims</caption><tr><th scope="col" class="n">policy_id</th><th scope="col">plan</th><th scope="col">line</th><th scope="col">start</th><th scope="col">end</th><th scope="col" class="n">premium</th><th scope="col" class="n">claims</th><th scope="col"></th></tr>';
+   for(const p of j.contracts){h+='<tr><td class="n"><b>'+esc(p.policy_id)+'</b></td><td>'+esc(p.plan_code)+' · '+esc(p.plan_name)+'</td><td>'+esc(p.line)+'</td><td>'+esc(p.start_date)+'</td><td>'+esc(p.end_date)+'</td><td class="n">'+fmt(p.premium)+'</td><td class="n">'+esc(p.claims)+'</td><td><a class="btn" href="/entry?policy='+encodeURIComponent(p.policy_id)+'#claim">File a claim →</a></td></tr>';
+    for(const k of p.claim_rows)h+='<tr class="claimrow"><td colspan="8">claim <b>'+esc(k.claim_id)+'</b> · '+esc(k.claim_date)+' · '+esc(k.claim_type)+' · amount '+fmt(k.amount)+' · <span class="badge b-mute">'+esc(k.status)+'</span> · office '+esc(k.office_id)+' '+esc(k.office_name)+' ('+esc(k.office_region)+')'+(k.cross_region?' <span class="badge b-warn">cross-region</span>':'')+'<br>'+detail(k.detail)+'</td></tr>';}
+   h+='</table></div>';}
+  h+=sqlBox('SQL that ran on '+s.station,[['contracts',j.sql.contracts],['claims (newest '+j.claims_shown_limit+')',j.sql.claims]]);}
+ box.innerHTML=h;
+ if(window.RIDB&&RIDB.find)RIDB.find($('#cfind'),[{table:'policyholder',key:c.holder_id,label:'customer (policyholder) '+c.holder_id}].concat((j.contracts||[]).slice(0,20).map(p=>({table:'policy',key:p.policy_id,label:'policy '+p.policy_id}))),{owner:s.station,note:'the row is on exactly one station: its own'});
+ try{box.scrollIntoView({block:'nearest'});}catch(e){}}
+
+/* ---- browse ---- */
+let META=null,PAGE=1;
+function filters(){const t=META.tables.find(x=>x.table===$('#b-table').value),box=$('#b-filters');
+ box.innerHTML=Object.keys(t.filters).map(f=>'<label for="bf-'+f+'">'+esc(f.replace('_',' '))+'<select id="bf-'+f+'" data-f="'+f+'"><option value="">any</option>'+t.filters[f].map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label>').join('');}
+async function browse(page){PAGE=page||1;const q=new URLSearchParams({on:$('#b-on').value,table:$('#b-table').value,order:$('#b-order').value,size:$('#b-size').value,page:PAGE});
+ document.querySelectorAll('#b-filters select').forEach(s=>{if(s.value)q.set(s.dataset.f,s.value);});
+ $('#b-go').disabled=true;$('#b-msg').textContent='reading '+q.get('table')+' on '+q.get('on')+'…';
+ const j=await api('browse?'+q.toString());$('#b-go').disabled=false;
+ if(!j.ok||!j.columns){$('#b-msg').textContent='';$('#b-res').innerHTML='<div class="err">✕ '+esc(j.error||'no answer')+(j.ms?' · '+j.ms+' ms':'')+'</div>';return;}
+ const f=Object.keys(j.filters).map(k=>k.replace('_',' ')+' = '+j.filters[k]).join(', ');
+ $('#b-msg').innerHTML=chip(j.station)+' machine '+esc(j.machine)+' · '+esc(j.address)+' · <b>'+esc(j.table)+'</b>'+(f?' where '+esc(f):'')+': <b>'+fmt(j.total)+' row'+(j.total===1?'':'s')+'</b> · page '+fmt(j.page)+' of '+fmt(j.pages)+' · '+j.ms+' ms';
+ let h='';
+ if(j.rows.length){const num=j.rows[0].map(v=>typeof v==='number');
+  h='<div class="tblwrap"><table><caption class="sr">'+esc(j.table)+' on '+esc(j.station)+'</caption><tr>'+j.columns.map((c,i)=>'<th scope="col"'+(num[i]?' class="n"':'')+'>'+esc(c)+'</th>').join('')+'</tr>'+
+   j.rows.map(r=>'<tr>'+r.map((v,i)=>v!==null&&typeof v==='object'?'<td class="wrapc">'+esc(JSON.stringify(v))+'</td>':'<td'+(num[i]?' class="n"':'')+'>'+(v===null?'<i class="meta">null</i>':esc(v))+'</td>').join('')+'</tr>').join('')+'</table></div>';}
+ else h='<p class="msg"><b>0 rows</b>'+(j.total?' on this page (the table has '+fmt(j.total)+' matching rows, '+fmt(j.pages)+' pages)':' match on '+esc(j.station))+'.</p>';
+ h+='<div class="pager"><button type="button" class="ghost small" data-p="1"'+(j.page<=1?' disabled':'')+'>« First</button><button type="button" class="ghost small" data-p="'+(j.page-1)+'"'+(j.page<=1?' disabled':'')+'>‹ Previous</button>'+
+  '<label for="b-page">Page</label><input id="b-page" type="number" min="1" max="'+j.pages+'" value="'+j.page+'"> of '+fmt(j.pages)+
+  '<button type="button" class="ghost small" data-p="'+(j.page+1)+'"'+(j.page>=j.pages?' disabled':'')+'>Next ›</button><button type="button" class="ghost small" data-p="'+j.pages+'"'+(j.page>=j.pages?' disabled':'')+'>Last »</button></div>'+
+  sqlBox('SQL that ran on '+j.station,[['count',j.count_sql],['rows',j.sql]]);
+ $('#b-res').innerHTML=h;
+ $('#b-res').querySelectorAll('.pager button').forEach(b=>b.onclick=()=>browse(+b.dataset.p));
+ $('#b-page').addEventListener('change',e=>browse(Math.max(1,parseInt(e.target.value,10)||1)));}
+$('#f-browse').addEventListener('submit',e=>{e.preventDefault();browse(1);});
+$('#b-rnd').onclick=()=>{if(!META||!META.tables)return;$('#b-on').value=pick(ST);$('#b-table').value=pick(META.tables).table;filters();
+ document.querySelectorAll('#b-filters select').forEach(s=>{s.value=pick([...s.options]).value;});$('#b-order').value=pick(['asc','desc']);$('#b-size').value=pick(['25','50','100']);};
+
+(async()=>{META=await api('meta');
+ if(META.tables){$('#b-table').innerHTML=META.tables.map(t=>'<option>'+esc(t.table)+'</option>').join('');
+  if(QS.get('table')&&META.tables.some(t=>t.table===QS.get('table')))$('#b-table').value=QS.get('table');else $('#b-table').value='policyholder';
+  if(QS.get('on')&&ST.includes(QS.get('on')))$('#b-on').value=QS.get('on');
+  filters();$('#b-table').addEventListener('change',filters);}
+ else $('#b-msg').textContent=META.error||'the Records API did not answer';
+ const h=location.hash.slice(1);
+ if(h==='browse'||QS.get('table')){tab('t-browse');if(META.tables)browse(1);}
+ if(QS.get('name')||QS.get('birth_year')||QS.get('region')){$('#s-name').value=QS.get('name')||'';$('#s-year').value=QS.get('birth_year')||'';$('#s-region').value=QS.get('region')||'';if(QS.get('search_on'))$('#s-on').value=QS.get('search_on');search();}
+ if(QS.get('holder'))customer(QS.get('holder'));})();
+</script></body></html>

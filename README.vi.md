@@ -47,8 +47,8 @@ Mục lục: [2 Kiến trúc](#2-kiến-trúc-tổng-quan) ·
 | `north`, `central`, `south` | Mỗi vùng một container PostgreSQL 18, database `insurance` | Do `deploy.toml` quyết định placement (mục 5.3) |
 | Coordinator | Chính station `central`. Nó có một `postgres_fdw` server cho `north` và `south`, hai schema `north` và `south` chứa tám bảng được fragment dưới dạng foreign table, và một view `all_<table>` cho mỗi bảng được fragment | Cùng chỗ với `central` |
 | Reference | Một container PostgreSQL thứ tư chứa toàn bộ dữ liệu, không fragment. Chỉ dùng để verify: bởi `make check`, `make query`, `make bench` và phần summary của dashboard. Entry UI copy mọi write đã commit sang đây | Machine 1 khi k ≤ 3, machine 4 khi k ≥ 4 |
-| Entry UI | Web form và JSON API ở port 8001. Insert mỗi dòng mới trực tiếp vào station của nó | Luôn trên machine của central |
-| Dashboard | Trang web ở port 8002. Mỗi station một tile, đọc trực tiếp từ từng station | Luôn trên machine của central |
+| Entry UI | Entry service: JSON API và một trang ở port 8001. Insert mỗi dòng mới trực tiếp vào station của nó. Web app hiện cùng trang đó với tên "New contract" (`/entry`) | Luôn trên machine của central |
+| Dashboard | Web app ở port 8002: Monitoring (mỗi station một tile, đọc trực tiếp từ từng station), New contract, Records, Queries, Figures trong một navigation dọc | Luôn trên machine của central |
 | Tools container | `python:3.12-slim` kèm `psycopg` và `flask`. Chạy toàn bộ Python của project: generator, loader, check, query, bench, hai UI | Machine của central |
 
 Mọi kết nối database đều đi tới **địa chỉ LAN và port đã publish** của machine, kể cả giữa hai
@@ -239,7 +239,10 @@ entry UI : http://192.168.1.10:8001/
 dashboard: http://192.168.1.10:8002/
 ```
 
-Sau đó mở hai URL. Dashboard hiện bốn tile xanh (ba station và reference) và mọi dòng summary là `=`.
+Sau đó mở URL của dashboard: đó là web app, navigation bên trái dẫn tới mọi trang (Monitoring,
+New contract, Records, Queries, Figures). Monitoring hiện bốn tile xanh (ba station và reference)
+và mọi dòng summary là `=`. URL của entry UI (port 8001) là entry service: cùng trang New contract
+và JSON API.
 
 **Chạy lại và dữ liệu.**
 
@@ -645,15 +648,93 @@ machine B cũng sẽ bị delay; không có thành phần nào của project t�
 Cả hai chạy trong tools image trên machine của central. `make entry` / `make dash` tạo lại
 container (để chạy code hiện tại) và chờ tới khi `http://<central host>:<port>/healthz` trả lời.
 
-### Entry UI — `http://<central host>:8001/`
+### Web app — `http://<central host>:8002/`
 
-- **Form:** policyholder mới, policy mới cho một holder, claim mới cho một policy, "add N random
-  rows". Chọn loại claim thì chỉ hiện các trường của loại đó. Văn phòng và ngày của claim được điền
-  sẵn bằng văn phòng và tháng của Q3, nên một claim khác vùng mới sẽ hiện ra trong Q3.
-- **JSON API** (cùng quy tắc, được `scripts/demo.py` dùng): `POST /api/holder`, `/api/policy`,
-  `/api/claim`, `/api/random`; `GET /api/catalog`, `/api/sample`, `/api/policy-info`,
-  `/api/status`, `/api/config`, `/healthz`. HTTP 200 = đã ghi; 400/404/422 = không hợp lệ hoặc đã
-  rollback; 503 = station không truy cập được.
+Một web app trên port của dashboard. Mọi trang có cùng một navigation dọc ở bên trái; entry service
+ở port 8001 vẫn là một service riêng với cùng JSON API và trang riêng của nó.
+
+| Navigation | Địa chỉ | Là gì |
+|---|---|---|
+| Operate → Monitoring | `http://<central host>:8002/` | Trạng thái chung, tile của từng station, fragment so với reference, event log |
+| Operate → New contract | `http://<central host>:8002/entry` | Thêm record: một contract, một claim, N random claim, single row. Kết quả hiện đường đi của record và "Find it" |
+| Operate → Records | `http://<central host>:8002/records` | Search khách hàng, mở contract và claim của một khách hàng, browse bảng bất kỳ của database bất kỳ (read-only) |
+| Analyse → Queries | `http://<central host>:8002/query` | Q1–Q5, retrieval graph, plan (phần thêm) |
+| Analyse → Figures | `http://<central host>:8002/figures` | N1–N5 (phần thêm) |
+
+- **Browser chỉ cần một port.** Trang New contract gọi `/entry/api/<name>` trên port 8002. Web app
+  chuyển từng call sang entry service và trả về đúng câu trả lời và status code của nó. Bước này
+  dùng Compose network `apps` mà hai app container dùng chung trên machine của central
+  (`http://entry:8001`); các database vẫn chỉ được truy cập qua `<địa chỉ LAN>:<published port>`.
+  Nếu entry service bị stop, trang báo ngay trong vài giây (HTTP 502 từ pass-through) và tự hồi
+  phục khi đã chạy `make entry`.
+- **Sidebar.** Kéo (drag) cạnh phải để resize (184–420 px), hoặc focus vào cạnh đó rồi dùng phím
+  mũi tên, Home, End; Enter hoặc nút ở dưới cùng để collapse thành icon. Double-click để reset.
+  Độ rộng và trạng thái collapse được lưu trong browser (`localStorage`) và được áp dụng trước khi
+  trang được vẽ. Dưới 900 px, navigation thành một thanh ở trên. Sidebar cũng liệt kê bốn database
+  cùng trạng thái, đọc từ `/api/state` mỗi 2 s.
+- **Theme.** Atom One Light (mặc định), Atom One Dark và Classic, chọn trong sidebar và lưu trong
+  browser. Mọi màu của các trang là một CSS variable, định nghĩa một lần cho mỗi theme trong
+  `ridb/shell.py` (`THEMES`). Để thêm một theme, thêm một entry ở đó rồi chạy
+  `python3 scripts/theme_check.py`: nó đo WCAG contrast của mọi cặp chữ/nền (4.5:1 cho chữ, 3:1
+  cho viền control và focus ring) và check bốn màu station còn phân biệt được. Vài màu của palette
+  Atom được làm đậm hơn cho chữ để đạt 4.5:1.
+- **Đồng hồ.** Mọi thời điểm app hiển thị là ngày và giờ theo **UTC+7**, bất kể timezone của
+  container (UTC) hay của browser: event log, đồng hồ "updated", giờ của kết quả, sidebar.
+  `/api/state` giữ các trường `time` và thêm `at` (`2026-12-26 21:04:17`) và `tz`.
+- **Icon.** Một cái khiên với ba node nối nhau, node lớn hơn là central; inline SVG, cũng là icon
+  của tab browser. Không trang nào load gì từ ngoài LAN.
+- Setting của browser gắn với từng địa chỉ và port, nên trang ở port 8001 giữ theme và độ rộng
+  sidebar riêng.
+
+### Entry UI — `http://<central host>:8001/` (entry service; trong web app: New contract, `/entry`)
+
+- **Form** (các tab của trang New contract; cùng trang đó được serve ở `:8001/`):
+  - **Contract**: một business record, gồm khách hàng (họ tên, năm sinh, home region) và contract
+    (plan, ngày, premium), hoặc contract cho một khách hàng có sẵn tìm theo tên. Một request,
+    `POST /api/contract`. Entry service quyết định station từ `home_region` và insert dòng
+    `policyholder` và dòng `policy` trong **một local transaction** trên station đó. Cả hai dòng
+    đều nằm ở đó (policy được lưu cùng holder của nó), nên không có distributed transaction. Policy
+    lỗi thì không để lại dòng khách hàng nào.
+  - **Claim** trên một policy có sẵn, với các trường của loại đó. **Random claims** (N dòng).
+    **Single rows · advanced**: chỉ holder và chỉ policy (`POST /api/holder`, `/api/policy`), và
+    test hook `force_fail`.
+  - Mọi form có **Fill with random data** (giá trị hợp lệ, mỗi lần bấm một khác; form contract có
+    thể pin region, form claim có thể pin station của policy). Văn phòng và ngày của claim bắt đầu
+    bằng văn phòng và tháng của Q3, nên một claim khác vùng mới sẽ hiện ra trong Q3.
+- **Kết quả của một write là đường đi của record:** form → entry service (quy tắc routing, ví dụ
+  `home_region = south → station south`) → station (machine, địa chỉ) và transaction của nó
+  **từng statement một** (`BEGIN`, duplicate check, `nextval`, từng `INSERT` với ✓ hoặc ✗ và lỗi
+  nguyên văn của database, `COMMIT` hoặc `ROLLBACK`) → các dòng đã ghi (bảng, key, và
+  `key mod 3`, cho thấy sequence của station nào tạo ra key) → reference mirror. Một write bị từ
+  chối thì hiện đường đi dừng ở đâu. Bên dưới là **record như đang được lưu**, đọc lại từ station:
+  từng bảng với các dòng của nó, và với claim thì document **jsonb** `detail` nằm cạnh các dòng
+  **relational** (`claim_motor` + `claim_motor_part`, `claim_health` + `claim_health_item`,
+  `claim_property`). Sau đó là **Find it**: key được tra trực tiếp trên north, central, south, qua
+  central (ba nhánh của `all_<table>`, kèm `stored_on`) và trên reference, cùng câu SQL đã chạy:
+  station sở hữu trả về dòng đó, mọi station khác trả về 0 dòng. Nút **Next: … →** nhảy sang form
+  kế tiếp (holder → policy → claim) với key đã điền sẵn.
+- **Một transaction, chứng minh bằng input thật.** Một health claim ghi cùng một item code hai lần
+  không bị từ chối trước: header của claim, dòng `claim_health` và các item đầu được insert,
+  primary key của `claim_health_item` từ chối item thứ hai, và cả transaction bị rollback
+  (HTTP 422). Tab Claim có sẵn ví dụ này bằng một click, và kết quả có nút "remove the duplicate
+  and send again". Part trùng của motor vẫn bị từ chối trước khi tới database (400).
+- **Gửi lại đúng record đó thì bị từ chối (HTTP 409).** Một claim có cùng policy, ngày, loại, số
+  tiền và detail với một claim đã lưu, hoặc một contract có cùng khách hàng (họ tên, năm sinh,
+  region), plan và start date, sẽ không được ghi; câu trả lời nêu key đang có. Phép check chạy bên
+  trong transaction của station, sau một advisory lock, nên hai lần submit cùng lúc không thể cùng
+  qua. Muốn cố ý lặp lại thì gửi kèm `allow_duplicate: 1` (nút hiện ra sau lỗi 409). Chỉ trùng họ
+  tên, năm sinh và region thì không phải lỗi: form liệt kê các khách hàng đang có và cho chọn dùng
+  một người trong đó hoặc tiếp tục với khách hàng mới. `POST /api/policy` và `/api/random` không
+  bị check.
+- **JSON API** (cùng quy tắc, được `scripts/demo.py` dùng): `POST /api/contract`, `/api/holder`,
+  `/api/policy`, `/api/claim`, `/api/random`; `GET /api/catalog`, `/api/sample`,
+  `/api/policy-info`, `/api/status`, `/api/config`, `/healthz`. HTTP 200 = đã ghi; 400/404 = không
+  hợp lệ; 409 = gửi lại đúng record đó; 422 = database đã rollback; 503 = station không truy cập
+  được. Mọi write trả về `steps`, các statement của transaction đó.
+  ```bash
+  curl -s -X POST http://<central host>:8001/api/contract -H 'Content-Type: application/json' \
+    -d '{"full_name":"Trần Thị B","birth_year":1988,"home_region":"south","plan_code":"PL01","premium":4200000}'
+  ```
 - **Routing.** Holder đi tới station của `home_region` của nó. Policy hoặc claim đi tới station giữ
   dòng cha của nó, tìm bằng cách hỏi trực tiếp và song song cả ba station (connect timeout 2 s).
   Không station nào có dòng cha và mọi station đều chạy: 404. Không station nào đang chạy có dòng
@@ -680,15 +761,41 @@ container (để chạy code hiện tại) và chờ tới khi `http://<central 
   địa chỉ LAN (không qua `postgres_fdw`): connect timeout 1 s, statement timeout 1,5 s,
   `tcp_user_timeout` 1,5 s, poll mỗi 0,5 s. Một station chết không làm treo các station khác.
   Trang web fetch `/api/state` mỗi giây.
-- **Tile:** station, machine, địa chỉ, xanh/đỏ, số dòng của cả mười bảng.
+- **Dòng trạng thái** ở trên cùng: mọi database đều up và mọi bảng bằng reference, hoặc cái gì
+  đang down, hoặc bảng nào khác.
+- **Tile:** station, machine, địa chỉ, UP/DOWN (ghi bằng chữ, không chỉ bằng màu), thời gian trả
+  lời, "up since", số dòng của cả mười bảng.
 - **Summary:** theo từng bảng, tổng các fragment so với reference (`=`), hoặc từng replica so với
   reference. Khi một station down, tổng hiện là `incomplete`, không hiện con số. Ngay sau một write,
   một dòng có thể ở trạng thái `settling` tối đa 1,5 s trước khi bị báo là khác.
-- **Event log:** dòng mới (từ thay đổi số dòng), mất kết nối, có lại kết nối.
+- **Event log:** dòng mới (từ thay đổi số dòng), mất kết nối, có lại kết nối, mỗi dòng có ngày và
+  giờ theo UTC+7.
 
 Đã đo (các lần chạy D7 và D8, k = 2): một dòng mới hiện trên tile của nó trong khoảng 0,5 s tính từ
 lúc bắt đầu request, cộng thêm tối đa 1 s refresh trang. Một station bị stop chuyển đỏ 0,9 s sau khi
 `make stop` bắt đầu và xanh lại 1,5 s sau khi `make start` bắt đầu.
+
+### Records — `http://<central host>:8002/records` (phần thêm, ngoài yêu cầu của đề)
+
+Read-only. Code: `ridb/records_app.py` (một Flask blueprint của web app) và
+`ridb/records_page.html`.
+
+- **Search khách hàng** theo họ tên, năm sinh và home region. Tên được so theo kiểu "contains",
+  không phân biệt hoa thường và dấu tiếng Việt ở cả hai phía (`nguyen van` tìm ra "Nguyễn Văn An";
+  đ = d). "All stations" hỏi trực tiếp và song song từng station và hiện câu trả lời của từng
+  station; chọn một station thì khách hàng của vùng khác hiện `0 rows on <station>`. Kết quả có
+  `stored_on` và machine. Mở một khách hàng thì thấy các contract và claim của từng contract kèm
+  detail theo loại, tất cả đọc trên station sở hữu, cùng các link "New contract for this customer",
+  "File a claim" và cùng "Find it".
+- **Browse bảng:** một database (một station hoặc reference), một trong mười bảng, một category
+  nếu bảng có (region, plan line, claim type, status), rồi số dòng và một trang dòng.
+- **JSON API:** `GET /api/records/search`, `/customer`, `/browse`, `/find`, `/stored`,
+  `/random-customer`, `/meta`, ví dụ
+  `curl 'http://<central host>:8002/api/records/find?table=policyholder&key=20054&on=north'`.
+- **An toàn:** chỉ các câu SELECT cố định có tham số (không có SQL tự do); request chọn database,
+  bảng và category từ danh sách cố định; session read-only; connect timeout 2 s và statement
+  timeout 5 s, nên một station bị stop cho thông báo rõ ràng sau khoảng 2 s trong khi các station
+  khác vẫn trả lời.
 
 ### Query page — `http://<central host>:8002/query` (phần thêm, ngoài yêu cầu của đề)
 
@@ -696,7 +803,7 @@ lúc bắt đầu request, cộng thêm tối đa 1 s refresh trang. Một stati
 cộng thêm một hình cho thấy các dòng được lấy từ đâu. Trang được serve bởi dashboard container
 (cùng port, không thêm container), nhưng code tách riêng (`ridb/query_app.py`, một Flask
 blueprint, và `ridb/query_page.html`). Các poller của dashboard không dùng tới trang này. Nếu trang
-load lỗi, dashboard vẫn chạy. Mỗi trang có link sang hai UI còn lại.
+load lỗi, dashboard vẫn chạy. Trang này nằm trong cùng shell và navigation với các trang khác.
 
 - **Điều khiển:** Q1–Q5 (chỉ các query cố định, không nhập SQL tự do), nơi chạy (`central` =
   coordinator qua các view `all_*` và `postgres_fdw`; `north` / `south` = chỉ các bảng của chính
@@ -753,7 +860,7 @@ device (machine A). Một lượt chạy thử có bấm giờ toàn bộ lệnh
 | D4 Q3 và các station nó đụng tới | `make query Q=3 EXPLAIN=1`, và `make query Q=3 ON=south` (thiếu 14 dòng) |
 | D5 Q4 = Q5 | `make query Q=4,5` |
 | D6 Delay | `make delay-on`, `make query Q=1`, `Q=2`, `Q=3`, `make delay-off`; số liệu từ `make bench` |
-| D7 Insert | Entry UI bằng tay, hoặc `python3 scripts/demo.py d7`; sau đó `make query Q=3`, `make check` |
+| D7 Insert | Trang New contract bằng tay (contract → trace → Find it trên từng station), hoặc `python3 scripts/demo.py d7`; sau đó `make query Q=3`, `make check` |
 | D8 Station bị down | `python3 scripts/demo.py d8 --station south`; trong lúc đó `make query Q=1` (chạy được), `make query Q=2` (fail) |
 
 Với D8, stop `south` khi k = 2 (machine B) và khi k = 3 (machine C): `north` phải chạy để Q1 vẫn
@@ -798,8 +905,13 @@ chạy được.
 │   ├── query.py                     make query
 │   ├── bench.py                     make bench: timings, EXPLAIN files, N1–N5
 │   ├── entry.py                     entry UI core: validation, routing, writes, replay
-│   ├── entry_app.py                 entry UI web app (Flask)
-│   ├── dash_app.py                  dashboard web app (Flask)
+│   ├── entry_app.py                 entry service (Flask): JSON API and its own page, port 8001
+│   ├── entry_page.html              the New contract page (served at /entry by the web app, at / by the entry service)
+│   ├── dash_app.py                  the web app (Flask), port 8002: Monitoring, /entry, pass-through to the entry service
+│   ├── shell.py                     shared shell of every page: navigation, THEMES, icon, UTC+7 clock, "Find it"
+│   ├── clock.py                     the one clock the app shows: date and time in UTC+7
+│   ├── records_app.py               Records at /records: search, drill-down, browse, find a row (read-only, extra)
+│   ├── records_page.html            its HTML/JS
 │   ├── query_app.py                 query page at /query on the dashboard port (extra)
 │   ├── query_page.html              its HTML/JS (SVG graph, plan tree; no external resources)
 │   ├── figures_app.py               figures N1-N5 view at /figures (extra; read-only)
@@ -810,6 +922,7 @@ chạy được.
 │   ├── ridb.sh                      host dispatcher: local or SSH, compose, delay, sync, preflight
 │   ├── preflight.sh                 per-machine checks; runs locally or over SSH
 │   ├── demo.py                      D7/D8 demo driver over the entry UI API
+│   ├── theme_check.py               WCAG contrast of every theme in ridb/shell.py (run after adding a theme)
 │   └── outage_test.sh               stop/start test on one open FDW session
 ├── tests/
 │   ├── config/*.toml, run.sh        resolver tests: bad_* must fail, ok_* must resolve

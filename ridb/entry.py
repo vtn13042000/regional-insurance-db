@@ -27,7 +27,7 @@ from decimal import Decimal, InvalidOperation
 
 import psycopg
 
-from ridb import config
+from ridb import clock, config
 
 STATIONS = config.STATIONS
 TYPES = ["motor", "health", "property"]
@@ -197,7 +197,8 @@ class Mirror:
                 self._note("could not read %s: %s" % (path, e))
 
     def _note(self, text):
-        self.log.append({"time": time.strftime("%H:%M:%S"), "text": text})
+        # `time` as before (container zone, UTC); `at` is the date and time in UTC+7
+        self.log.append({"time": time.strftime("%H:%M:%S"), "at": clock.stamp(), "text": text})
         del self.log[:-30]
 
     def _persist(self):
@@ -454,9 +455,11 @@ def claim_detail(data, ctype):
             code = v_text(raw, "code", maxlen=20)
             cost = v_num(raw, "cost")
             items.append((code, cost))
-        codes = [c for c, _ in items]
-        if len(set(codes)) != len(codes):
-            raise EntryError("item codes must not repeat (claim_health_item key is claim_id, code)")
+        # A repeated item code is NOT refused here. It reaches the station, where the primary key
+        # of claim_health_item (claim_id, code) refuses the second row AFTER the claim header (with
+        # its jsonb), the claim_health row and the earlier items were inserted: the whole
+        # transaction is rolled back. That is the atomicity proof with real input. (Repeated
+        # motor parts are still refused up front, as before.)
         detail = {"hospital": hospital, "days_inpatient": days,
                   "items": [{"code": c, "cost": n[1]} for c, n in items]}
         return detail, (hospital, days, items)
@@ -499,9 +502,13 @@ def find_owner(sess, sql, key):
     return None, None
 
 
-def execute_write(sess, mirror, svc, table, build, label_fn):
+def execute_write(sess, mirror, svc, table, build, label_fn, more=(), pre=None):
     """nextval on the owner station, INSERTs from build(key), COMMIT, then mirror.
-    build(key) -> list of (sql, params). Returns the result dict."""
+    build(key) -> list of (sql, params). Returns the result dict.
+    `more` names further tables whose keys the same transaction needs (a contract: the holder
+    and its policy); build and label_fn then get build(key, *more_keys).
+    `pre(conn)` runs first, inside the same transaction (the duplicate guard): it returns the
+    steps it ran for the trace, or raises EntryError to refuse the write."""
     cfg = sess.cfg
     w = where(cfg, svc)
     try:
@@ -510,13 +517,18 @@ def execute_write(sess, mirror, svc, table, build, label_fn):
         raise EntryError("%s is unreachable (%s). Nothing was written; the write is not redirected "
                          "to another station." % (where_text(cfg, svc), e.cause), 503, **w)
     key = None
+    extra = []
     ops = []
     done = 0
     lid = None
+    before = []
     try:
         lid = load_id(conn)
+        if pre is not None:
+            before = pre(conn)
         key = conn.execute("SELECT nextval(%s)", (SEQ[table],)).fetchone()[0]
-        ops = build(key)
+        extra = [conn.execute("SELECT nextval(%s)", (SEQ[t],)).fetchone()[0] for t in more]
+        ops = build(key, *extra)
         for sql, params in ops:
             conn.execute(sql, params)
             done += 1
@@ -536,9 +548,12 @@ def execute_write(sess, mirror, svc, table, build, label_fn):
             conn.rollback()
         except psycopg.Error:
             sess.mark_down(svc, e)
+        if extra:
+            w = dict(w, keys=dict([(table, key)] + list(zip(more, extra))))
         raise EntryError("%s rejected the write and the whole transaction was rolled back: %s"
-                         % (where_text(cfg, svc), msg), 422, key=key, failed_statement=_stmt(ops, done), **w)
-    label = label_fn(key)
+                         % (where_text(cfg, svc), msg), 422, key=key, failed_statement=_stmt(ops, done),
+                         steps=_steps(table, key, more, extra, ops, done, msg, "ROLLBACK", before), **w)
+    label = label_fn(key, *extra)
     try:
         conn.commit()
     except psycopg.Error as e:
@@ -559,7 +574,56 @@ def execute_write(sess, mirror, svc, table, build, label_fn):
     res = dict(w)
     res.update({"ok": True, "table": table, "key": key, "label": label, "mirror": m,
                 "statements": len(ops)})
+    if more:
+        res["keys"] = dict([(table, key)] + list(zip(more, extra)))
+    res["steps"] = _steps(table, key, more, extra, ops, len(ops), pre=before)
     return res
+
+
+def _literal(v):
+    if v is None:
+        return "NULL"
+    if isinstance(v, (int, float, Decimal)) and not isinstance(v, bool):
+        return str(v)
+    t = str(v)
+    if len(t) > 70:
+        t = t[:67] + "..."
+    return "'" + t.replace("'", "''") + "'"
+
+
+def _show(sql, params):
+    """The statement with its values written in, for the trace (display only)."""
+    parts = sql.split("%s")
+    if len(parts) != len(params) + 1:
+        return sql
+    out = parts[0]
+    for p, rest in zip(params, parts[1:]):
+        out += _literal(p) + rest
+    return out
+
+
+def _steps(table, key, more, extra, ops, done, error=None, end="COMMIT", pre=()):
+    """The transaction as it ran on the station, statement by statement, for the trace:
+    done = number of INSERTs that succeeded; error = the database's text for the next one."""
+    steps = [{"sql": "BEGIN", "outcome": "ok"}] + list(pre)
+    for t, k in [(table, key)] + list(zip(more, extra)):
+        if k is not None:
+            steps.append({"sql": "SELECT nextval('%s')" % SEQ[t], "outcome": "ok", "result": k,
+                          "note": "%s = %d, from this station's sequence (%d mod 3 = %d)" % (KEYCOL[t], k, k, k % 3)})
+    for i, (sql, params) in enumerate(ops):
+        m = re.search(r"INSERT INTO (\w+)", sql)
+        st = {"sql": _show(sql, params), "table": m.group(1) if m else None,
+              "outcome": "ok" if i < done else ("failed" if i == done and error else "not run")}
+        if st["outcome"] == "failed":
+            st["error"] = error
+        steps.append(st)
+    if end == "ROLLBACK":
+        steps.append({"sql": "ROLLBACK", "outcome": "ok",
+                      "note": "every INSERT above is undone; nothing of this record is left on the station"
+                              + (" (the key %d is not reused: a sequence does not roll back)" % key if key else "")})
+    elif end:
+        steps.append({"sql": end, "outcome": "ok"})
+    return steps
 
 
 def _stmt(ops, done):
@@ -605,8 +669,8 @@ def add_holder(sess, mirror, data):
     return res
 
 
-def add_policy(sess, mirror, data):
-    holder = v_int(data, "holder_id", 1, 2 ** 31 - 1)
+def policy_fields(data):
+    """plan, start, end, premium of a policy, validated (shared by add_policy and add_contract)."""
     plan = v_text(data, "plan_code", maxlen=20)
     start = v_date(data, "start_date", default=dt.date.today().isoformat())
     d0 = dt.date.fromisoformat(start)
@@ -618,15 +682,135 @@ def add_policy(sess, mirror, data):
     if end < start:
         raise EntryError("end_date is before start_date")
     premium = v_num(data, "premium")[0]
+    return plan, start, end, premium
+
+
+def add_policy(sess, mirror, data, guarded=False, allowed=False):
+    """guarded: refuse a second policy of the same holder with the same plan and start date
+    (used by add_contract; POST /api/policy itself is not guarded, as before)."""
+    holder = v_int(data, "holder_id", 1, 2 ** 31 - 1)
+    plan, start, end, premium = policy_fields(data)
     svc, row = find_owner(sess, "SELECT home_region FROM policyholder WHERE holder_id = %s", holder)
     if svc is None:
         raise EntryError("holder %d does not exist on any station" % holder, 404)
+    pre = None
+    if guarded or allowed:
+        pre = guard(sess.cfg, svc, (LOCK_CONTRACT, "%s::int", [holder]), (DUP_POLICY_SQL, [holder, plan, start]),
+                    lambda r: ("The same contract already exists: policy %d of customer %d (plan %s from %s) on %s."
+                               % (r[0], holder, plan, start, where_text(sess.cfg, svc)),
+                               {"table": "policy", "key": r[0], "holder_id": holder}),
+                    allowed)
     res = execute_write(sess, mirror, svc, "policy",
                         lambda k: [(INS_POLICY, [k, holder, plan, start, end, premium])],
-                        lambda k: "policy %d" % k)
+                        lambda k: "policy %d" % k, pre=pre)
     res["holder_id"] = holder
     res["message"] = ("Policy %d for holder %d (%s) written to %s, the station that holds the holder."
                       % (res["key"], holder, row[0], where_text(sess.cfg, svc)))
+    return res
+
+
+# ---- the same record submitted again (no schema change: a check inside the station's transaction)
+# An advisory lock makes two simultaneous identical submits wait for each other, so the second
+# one sees the first one's row. The lock is released by COMMIT or ROLLBACK.
+LOCK_CLAIM, LOCK_CONTRACT = 7005, 7013
+DUP_CLAIM_SQL = ("SELECT claim_id FROM claim WHERE policy_id = %s AND claim_date = %s::date AND claim_type = %s "
+                 "AND amount = %s::numeric AND detail = %s::jsonb ORDER BY claim_id LIMIT 1")
+DUP_CONTRACT_SQL = ("SELECT p.policy_id, h.holder_id FROM policyholder h JOIN policy p USING (holder_id) "
+                    "WHERE h.full_name = %s AND h.birth_year = %s::smallint AND h.home_region = %s "
+                    "AND p.plan_code = %s AND p.start_date = %s::date ORDER BY p.policy_id LIMIT 1")
+DUP_POLICY_SQL = ("SELECT policy_id, holder_id FROM policy WHERE holder_id = %s AND plan_code = %s "
+                  "AND start_date = %s::date ORDER BY policy_id LIMIT 1")
+
+
+def allow_duplicate(data):
+    return str(data.get("allow_duplicate", "")).lower() in ("1", "true", "on", "yes")
+
+
+def guard(cfg, svc, lock, check, describe, allow):
+    """pre(conn) for execute_write: take the lock, run the check; a row found -> HTTP 409.
+    lock = (class, key expression sql, params); check = (sql, params);
+    describe(row) -> (message, duplicate_of dict)."""
+    def pre(conn):
+        if allow:
+            return [{"sql": "-- duplicate check skipped: allow_duplicate = 1 (a deliberate repeat)", "outcome": "ok"}]
+        lock_sql = "SELECT pg_advisory_xact_lock(%d, %s)" % (lock[0], lock[1])
+        conn.execute(lock_sql, lock[2])
+        row = conn.execute(check[0], check[1]).fetchone()
+        steps = [{"sql": _show(lock_sql, lock[2]), "outcome": "ok",
+                  "note": "one submit of this record at a time"},
+                 {"sql": _show(check[0], check[1]), "outcome": "ok", "result": "0 rows: no identical record"}]
+        if row is None:
+            return steps
+        message, dup = describe(row)
+        steps[1].update(outcome="failed", result="1 row", error=message, by="entry service")
+        raise EntryError(message + " Nothing was written. If the repeat is intended, send it again with "
+                         "allow_duplicate = 1.", 409, duplicate_of=dup,
+                         steps=[{"sql": "BEGIN", "outcome": "ok"}] + steps +
+                               [{"sql": "ROLLBACK", "outcome": "ok", "note": "no INSERT was run"}],
+                         **where(cfg, svc))
+    return pre
+
+
+def key_row(table, key):
+    """One written row for the trace: its table, key, and whose sequence made the key
+    (key mod 3: north 0, central 1, south 2; generator keys below the sequence start aside)."""
+    return {"table": table, "key_column": KEYCOL[table], "key": key, "mod3": key % 3,
+            "sequence_of": STATIONS[key % 3]}
+
+
+def add_contract(sess, mirror, data):
+    """One business record: the customer and the contract.
+
+    New customer (no holder_id): the station is decided by home_region, and the policyholder
+    row and the policy row are written in ONE local transaction on that station. Both rows
+    live there (policy follows its holder: derived fragmentation), so no distributed
+    transaction is needed. Both keys come from that station's sequences. A failing policy
+    (for example an unknown plan) rolls the holder back too.
+    Existing customer (holder_id given): the contract is one policy row on the holder's station.
+    """
+    allow = allow_duplicate(data)
+    if data.get("holder_id") not in (None, ""):
+        res = add_policy(sess, mirror, data, guarded=not allow, allowed=allow)
+        res.update({"customer": "existing", "policy_id": res["key"],
+                    "routing": {"by": "holder_id", "value": res["holder_id"],
+                                "rule": "holder %d is stored on %s (asked each station) -> station %s"
+                                        % (res["holder_id"], res["station"], res["station"])},
+                    "rows": [key_row("policy", res["key"])],
+                    "transaction": "one local transaction on %s: 1 row" % res["station"]})
+        return res
+    name = v_text(data, "full_name")
+    year = v_int(data, "birth_year", 1900, dt.date.today().year)
+    region = v_choice(data, "home_region", STATIONS)
+    plan, start, end, premium = policy_fields(data)
+    routing = {"by": "home_region", "value": region,
+               "rule": "home_region = %s -> station %s" % (region, region)}
+    pre = guard(sess.cfg, region,
+                (LOCK_CONTRACT, "hashtext(%s)", ["%s|%d|%s" % (name, year, region)]),
+                (DUP_CONTRACT_SQL, [name, year, region, plan, start]),
+                lambda row: ("The same contract already exists: policy %d of customer %d (%s, born %d, %s; "
+                             "plan %s from %s) on %s."
+                             % (row[0], row[1], name, year, region, plan, start, where_text(sess.cfg, region)),
+                             {"table": "policy", "key": row[0], "holder_id": row[1]}),
+                allow)
+    try:
+        res = execute_write(sess, mirror, region, "policyholder",
+                            lambda h, p: [(INS_HOLDER, [h, name, year, region]),
+                                          (INS_POLICY, [p, h, plan, start, end, premium])],
+                            lambda h, p: "contract: holder %d + policy %d" % (h, p),
+                            more=("policy",), pre=pre)
+    except EntryError as e:
+        e.info["routing"] = routing
+        if e.http == 422 and e.info.get("key") is not None:
+            # proof of all-or-nothing: look the holder key up on the station after the rollback
+            e.info["holder_left"] = header_left(sess, region, e.info["key"], table="policyholder")
+        raise
+    h, p = res["keys"]["policyholder"], res["keys"]["policy"]
+    res.update({"customer": "new", "holder_id": h, "policy_id": p, "routing": routing,
+                "rows": [key_row("policyholder", h), key_row("policy", p)],
+                "transaction": "one local transaction on %s: 2 rows, no distributed transaction" % region})
+    res["message"] = ("Contract written to %s: customer %d (%s, born %d, %s) and policy %d (%s, %s to %s, "
+                      "premium %s) in one local transaction."
+                      % (where_text(sess.cfg, region), h, name, year, region, p, plan, start, end, premium))
     return res
 
 
@@ -675,9 +859,12 @@ def parse_claim(data, ctype):
     return f
 
 
-def add_claim(sess, mirror, data, owner=None):
+def add_claim(sess, mirror, data, owner=None, guarded=True):
     """claim_type is optional: it defaults to the policy's plan line, and a different one is
-    refused, because a claim's type is its policy's line (the generator's rule)."""
+    refused, because a claim's type is its policy's line (the generator's rule).
+    guarded: an identical claim (same policy, claim date, type, amount and detail) that is
+    already on the station is refused with HTTP 409, unless allow_duplicate is sent. The check
+    runs inside the claim's own transaction on the owning station. Random rows are not guarded."""
     given = v_choice(data, "claim_type", TYPES, required=False)
     f = parse_claim(data, given) if given else None       # validate everything before any lookup
     pid = f["policy_id"] if f else v_int(data, "policy_id", 1, 2 ** 31 - 1)
@@ -704,8 +891,19 @@ def add_claim(sess, mirror, data, owner=None):
         info["office_region"], info["office_name"] = office
         return claim_ops(key, f, force)
 
+    pre = None
+    if guarded:
+        pre = guard(sess.cfg, svc, (LOCK_CLAIM, "%s::int", [f["policy_id"]]),
+                    (DUP_CLAIM_SQL, [f["policy_id"], f["claim_date"], f["claim_type"], f["amount"],
+                                     json.dumps(f["detail"], ensure_ascii=False)]),
+                    lambda r: ("An identical claim already exists: claim %d on %s (same policy %d, claim date %s, "
+                               "type %s, amount %s and detail)."
+                               % (r[0], where_text(sess.cfg, svc), f["policy_id"], f["claim_date"],
+                                  f["claim_type"], f["amount"]),
+                               {"table": "claim", "key": r[0]}),
+                    allow_duplicate(data))
     try:
-        res = execute_write(sess, mirror, svc, "claim", build, lambda k: "claim %d" % k)
+        res = execute_write(sess, mirror, svc, "claim", build, lambda k: "claim %d" % k, pre=pre)
     except EntryError as e:
         if force and e.http == 422:
             e.info["forced_failure"] = True
@@ -740,12 +938,12 @@ def policy_info(sess, policy_id):
     return res
 
 
-def header_left(sess, svc, key):
-    """After a forced failure: is a claim header with that key on the station? (expect False)"""
+def header_left(sess, svc, key, table="claim"):
+    """After a failed transaction: is a row with that key on the station? (expect False)"""
     if key is None:
         return None
     try:
-        return key_exists(sess.cfg, svc, "claim", key)
+        return key_exists(sess.cfg, svc, table, key)
     except psycopg.Error:
         return None
 
@@ -803,7 +1001,7 @@ def add_random(sess, mirror, n, seed=None):
             data.update({"policy_id": pid, "office_id": office, "claim_date": day.isoformat(),
                          "claim_type": line, "amount": amount,
                          "status": r.choices(STATUSES, [15, 70, 15])[0]})
-            res = add_claim(sess, mirror, data, owner=(svc, (svc, line)))
+            res = add_claim(sess, mirror, data, owner=(svc, (svc, line)), guarded=False)
             st["ok"] += 1
             out["written"] += 1
             out["cross_region"] += 1 if res["cross_region"] else 0

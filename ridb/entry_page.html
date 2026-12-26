@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New contract · Regional Insurance DB</title>
+<!-- New contract (add records) page. Served by the dashboard app at /entry (there the API calls
+     go to /entry/api/..., which the dashboard app passes on to the entry service) and by the
+     entry service itself at /. The server replaces __API__ with the prefix of the entry API and
+     __DASH__ with the dashboard app's address ("" when the dashboard app serves the page).
+     Colours, base typography, the page header, the navigation and the "Find it" widget come
+     from ridb/shell.py. No external resources. -->
+<style>
+.wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.svc{flex:1 1 100%;border:1px solid var(--badline);border-left:6px solid var(--bad-solid);background:var(--badbg);color:var(--ink);border-radius:8px;padding:10px 14px}
+.svc b{color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:0}
+.forms{flex:1 1 420px;max-width:600px}
+.res{flex:1.4 1 420px}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 6px;overflow-x:auto}
+.tabs button{margin:0;padding:10px 12px 8px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--link);border-bottom-color:var(--link)}
+.tabs button:focus-visible{outline-offset:-2px}
+.stwarn{margin:10px 16px 0;padding:6px 10px;border-radius:6px;border:1px solid var(--badline);background:var(--badbg);color:var(--bad);font-size:13px;font-weight:500}
+.panel{padding:14px 16px 16px}
+.panel h2{font-size:16px;font-weight:600;margin:0 0 2px}
+.panel h3{font-size:13px;font-weight:700;margin:14px 0 0;color:var(--ink);text-transform:uppercase;letter-spacing:.5px}
+.where{font-size:13px;color:var(--mute);margin:0 0 8px}
+.where b{color:var(--ink)}
+label{display:block;font-size:12px;font-weight:600;color:var(--ink2);margin-top:10px}
+input,select,textarea{width:100%;padding:6px 8px;border:1px solid var(--ctl);border-radius:5px;font:inherit;background:var(--card);color:var(--ink);margin-top:3px}
+textarea{height:74px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 150px;min-width:0}
+.actions{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line2)}
+button{padding:7px 16px;border:1px solid transparent;border-radius:6px;background:var(--btn);color:var(--btn-ink);font:inherit;font-weight:600;cursor:pointer}
+button:disabled{background:var(--dis);color:var(--dis-ink);cursor:wait}
+button.ghost{background:var(--inset);color:var(--ink);font-weight:500;border-color:var(--ctl)}
+button.small{padding:3px 10px;font-size:12px}
+.hint{font-size:12px;color:var(--mute);margin:4px 0 0;min-height:1.45em}
+.hint.warn{color:var(--bad);font-weight:500}
+.seg{display:flex;gap:16px;flex-wrap:wrap;margin-top:6px;border:0;padding:0}
+.seg legend{padding:0;font-size:12px;font-weight:600;color:var(--ink2)}
+.seg label,.chk{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:400;color:var(--ink);margin-top:4px}
+.seg input,.chk input{width:auto;margin:0}
+.typef{border-left:3px solid var(--link);padding:0 0 6px 10px;margin-top:10px;background:var(--soft)}
+.ex{margin-top:12px;padding:8px 10px;border:1px dashed var(--ctl);border-radius:6px;background:var(--soft);font-size:12px;color:var(--ink2);display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center}
+.ex b{color:var(--ink)}
+.rnd{display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;margin:8px 0 2px;padding:6px 8px;border:1px dashed var(--ctl);border-radius:6px;background:var(--soft);font-size:12px;color:var(--ink2)}
+.rnd label{display:inline;margin:0;font-weight:600}.rnd select{width:auto;margin:0;padding:3px 6px;font-size:12px}
+.rnd span{flex:1 1 120px}
+.pick{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--line);border-radius:6px;max-height:190px;overflow-y:auto}
+.pick:empty{display:none}
+.pick li{border-bottom:1px solid var(--line2)}.pick li:last-child{border:0}
+.pick button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;color:var(--ink);font-weight:400;border-radius:0;padding:5px 8px;font-size:13px}
+.pick button:hover{background:var(--accbg)}
+.pick .none{padding:6px 8px;font-size:13px;color:var(--mute)}
+.match{margin-top:12px;padding:8px 10px;border:1px solid var(--warnline);border-left:5px solid var(--warn);border-radius:6px;background:var(--warnbg);color:var(--ink);font-size:13px}
+.match b{color:var(--warn)}.match .opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+form.jumped{animation:jumped 1.6s ease-out}
+@keyframes jumped{from{box-shadow:0 0 0 3px var(--focus);border-radius:6px}to{box-shadow:0 0 0 3px transparent;border-radius:6px}}
+@media (prefers-reduced-motion:reduce){form.jumped{animation:none}}
+.last{flex:1 1 200px;font-size:13px;min-height:1.45em;word-break:break-word}
+.last.ok{color:var(--ok);font-weight:600}.last.err{color:var(--bad);font-weight:600}.last.busy{color:var(--mute)}
+.hook{color:var(--warn);font-weight:600;font-size:12px;margin:8px 0 0}
+.res .hd{display:flex;gap:10px;align-items:baseline;padding:10px 14px;border-bottom:1px solid var(--line)}
+.res .hd h2{font-size:15px;font-weight:600;margin:0}.res .hd small{flex:1;font-size:12px;color:var(--mute)}
+#mirror{padding:6px 14px;font-size:12px;color:var(--mute);border-bottom:1px solid var(--line2);min-height:2.4em}
+#mirror.warn{color:var(--warn);font-weight:600}
+#out{padding:4px 14px 12px;min-height:120px}
+#out .empty{color:var(--mute);font-size:13px;padding:10px 0}
+details.r{border:1px solid var(--line);border-left-width:6px;border-radius:6px;margin:8px 0;font-size:13px;background:var(--card)}
+details.r.ok{border-color:var(--okline);border-left-color:var(--ok-solid)}
+details.r.err{border-color:var(--badline);border-left-color:var(--bad-solid)}
+details.r>summary{display:flex;gap:4px 10px;flex-wrap:wrap;align-items:center;padding:7px 10px;cursor:pointer;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;list-style:none}
+details.r>summary::-webkit-details-marker{display:none}
+details.r>summary::before{content:'▸';color:var(--mute)}details.r[open]>summary::before{content:'▾'}
+details.r.ok>summary{background:var(--okbg)}details.r.err>summary{background:var(--badbg)}
+details.r>summary b{color:var(--ink);font-size:13px}
+.r .badge{font-size:12px;font-weight:700;padding:1px 9px;border-radius:10px;white-space:nowrap;color:var(--on-solid)}
+.r.ok .badge{background:var(--ok-solid)}.r.err .badge{background:var(--bad-solid)}
+.r .body{padding:8px 10px 10px;word-break:break-word}
+.r .msg{white-space:pre-wrap;color:var(--ink)}
+.r .next{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* the trace: from the form to where the record is stored */
+.trace{list-style:none;margin:10px 0 0;padding:0}
+.trace>li{position:relative;padding:0 0 12px 32px;min-height:34px}
+.trace>li:last-child{padding-bottom:0}
+.trace>li>.dot{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:var(--ok-solid);color:var(--on-solid);font-size:12px;font-weight:700;text-align:center;line-height:22px}
+.trace>li::after{content:'';position:absolute;left:10px;top:24px;bottom:2px;width:2px;background:var(--okline)}
+.trace>li:last-child::after{display:none}
+.trace>li.fail>.dot{background:var(--bad-solid)}.trace>li.fail::after,.trace>li.skip::after{background:var(--line)}
+.trace>li.skip>.dot{background:var(--inset);color:var(--mute);box-shadow:inset 0 0 0 1px var(--ctl)}
+.trace>li.warn>.dot{background:var(--warnbg);color:var(--warn);box-shadow:inset 0 0 0 1px var(--warnline)}
+.trace .tt{font-weight:700;color:var(--ink)}.trace .tt small{font-weight:400;color:var(--mute);font-size:12px}
+.trace .td{color:var(--ink2);margin-top:1px}
+.trace li.skip .tt,.trace li.skip .td{color:var(--mute)}
+.trace li.fail .td b.x{color:var(--bad)}
+.trace code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--inset);padding:0 4px;border-radius:3px}
+.stmts{list-style:none;margin:5px 0 0;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--soft);font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.stmts li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:0 6px;padding:1px 2px;border-radius:3px}
+.stmts .m{font-weight:700;color:var(--ok)}
+.stmts li.failed{background:var(--badbg);color:var(--bad)}.stmts li.failed .m{color:var(--bad)}
+.stmts li.notrun{color:var(--mute)}.stmts li.notrun .m{color:var(--mute)}
+.stmts .e,.stmts .nt{grid-column:2;font-family:inherit}.stmts .e{font-weight:700}.stmts .nt{color:var(--mute)}
+.rowsw{border-collapse:collapse;margin-top:4px;font-variant-numeric:tabular-nums}
+.rowsw td,.rowsw th{padding:1px 10px 1px 0;text-align:left;font-size:13px;vertical-align:top}
+.rowsw th{font-weight:600;color:var(--mute);font-size:12px}
+.rowsw td:first-child{white-space:nowrap}
+@media (max-width:900px){.forms{max-width:none}}
+/* the record as stored: one business record fans out into rows */
+.stored{margin-top:8px;border:1px solid var(--line);border-radius:6px;padding:6px 8px 8px;background:var(--soft)}
+.stored .sh{font-size:12px;color:var(--mute)}.stored .sh b{color:var(--ink)}
+.stored .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:6px}
+.stored .blk{border:1px solid var(--line);border-radius:6px;background:var(--card);padding:5px 7px;min-width:0;margin-top:6px}
+.stored .two .blk{margin-top:0}
+.stored .bh{font-size:12px;font-weight:700;color:var(--ink);display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.stored .bh small{font-weight:400;color:var(--mute)}
+.stored .tw{overflow-x:auto}
+.stored table{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;margin-top:3px}
+.stored th,.stored td{padding:1px 10px 1px 0;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line2)}
+.stored th{color:var(--mute);font-weight:600}
+.stored pre{margin:3px 0 0;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;color:var(--ink)}
+.stored details{font-size:12px;margin-top:6px}.stored summary{cursor:pointer;color:var(--link)}
+.no{color:var(--ok);font-weight:600}.yes{color:var(--bad);font-weight:700}.q{color:var(--warn);font-weight:600}
+</style></head><body>
+<header><h1>New contract · Nhập liệu</h1>
+<span class="note">one record in · the entry service decides the station · the result shows the path to where it is stored</span></header>
+<main class="wrap" id="main" tabindex="-1">
+<div class="svc" id="svc" role="alert" hidden></div>
+
+<section class="card forms" aria-label="Forms">
+<div class="tabs" role="tablist" aria-label="What to add">
+ <button type="button" role="tab" id="t-contract" aria-controls="p-contract" aria-selected="true">Contract</button>
+ <button type="button" role="tab" id="t-claim" aria-controls="p-claim" aria-selected="false" tabindex="-1">Claim</button>
+ <button type="button" role="tab" id="t-random" aria-controls="p-random" aria-selected="false" tabindex="-1">Random claims</button>
+ <button type="button" role="tab" id="t-rows" aria-controls="p-rows" aria-selected="false" tabindex="-1" style="margin-left:auto">Single rows · advanced</button>
+</div>
+<div class="stwarn" id="stwarn" role="status" hidden></div>
+
+<div class="panel" role="tabpanel" id="p-contract" aria-labelledby="t-contract">
+<h2>Hợp đồng mới · New contract</h2>
+<p class="where">One record: <b>the customer and the contract</b>. The entry service decides the station from the home region and writes the <code>policyholder</code> row and the <code>policy</code> row in <b>one local transaction</b> on that station. No distributed transaction is needed: a policy is stored with its holder (derived fragmentation), so both rows belong to the same station.</p>
+<form data-api="contract" id="f-contract">
+<div class="rnd"><button type="button" class="ghost small" id="rnd-contract">Fill with random data</button>
+ <label for="c-pin">region</label><select id="c-pin"><option value="">random</option><option>north</option><option>central</option><option>south</option></select>
+ <span>fills every field with valid values; edit them, then save</span></div>
+<h3>Customer · Khách hàng</h3>
+<fieldset class="seg"><legend class="sr">New or existing customer</legend>
+ <label for="c-new"><input type="radio" name="who" id="c-new" value="new" checked> New customer</label>
+ <label for="c-old"><input type="radio" name="who" id="c-old" value="old"> Existing customer</label></fieldset>
+<div id="who-new">
+<label for="c-name">Họ tên · Full name</label><input id="c-name" name="full_name" required value="" autocomplete="off">
+<div class="row"><div><label for="c-by">Năm sinh · Birth year</label><input id="c-by" name="birth_year" type="number" value="1990" required></div>
+<div><label for="c-reg">Vùng · Home region → station</label><select id="c-reg" name="home_region"><option>north</option><option>central</option><option selected>south</option></select></div></div>
+<p class="hint" id="c-reg-hint"></p>
+</div>
+<div id="who-old" hidden>
+<div class="row"><div><label for="c-hid">Holder ID</label><input id="c-hid" name="holder_id" type="number" aria-describedby="c-hid-hint" disabled></div>
+<div><label for="c-find">Find by name (ignores case and accents)</label><input id="c-find" type="search" placeholder="e.g. nguyen van" autocomplete="off"></div>
+<div style="flex:0 0 auto;align-self:flex-end"><button type="button" class="ghost" id="c-findgo">Find</button></div></div>
+<ul class="pick" id="c-pick" aria-label="Customers found"></ul>
+<p class="hint" id="c-hid-hint">Type a holder ID, or find the customer by name and pick one. The contract goes to the station that stores the customer.</p>
+</div>
+<h3>Contract · Hợp đồng</h3>
+<label for="c-plan">Gói · Plan</label><select id="c-plan" name="plan_code" class="plans"></select>
+<div class="row"><div><label for="c-sd">Start date</label><input id="c-sd" name="start_date" type="date"></div><div><label for="c-ed">End date (default: +1 year)</label><input id="c-ed" name="end_date" type="date"></div></div>
+<label for="c-prem">Phí · Premium (VND)</label><input id="c-prem" name="premium" value="5000000" required inputmode="numeric" autocomplete="off">
+<div class="ex"><b>Example</b> all-or-nothing: <button type="button" class="ghost small" id="c-badplan">use plan code PL99, which does not exist</button> the policy insert fails in the database, so the customer row is rolled back too.</div>
+<div class="match" id="c-match" role="alert" hidden></div>
+<div class="actions"><button>Save contract</button><span class="last" role="status"></span></div></form></div>
+
+<div class="panel" role="tabpanel" id="p-claim" aria-labelledby="t-claim" hidden>
+<h2>Hồ sơ bồi thường · Claim</h2>
+<p class="where">Goes to the station that holds <b>its policy</b>, whichever office files it. The claim header (with its <code>jsonb</code> detail) and the relational detail rows are <b>one transaction</b> on that station: all of them are stored, or none.</p>
+<form data-api="claim" id="f-claim">
+<div class="rnd"><button type="button" class="ghost small" id="rnd-claim">Fill with random data</button>
+ <label for="cl-st">policy stored on</label><select id="cl-st"><option value="">random station</option><option selected>north</option><option>central</option><option>south</option></select>
+ <span>a random existing policy there, and details that fit its plan line</span></div>
+<div class="row"><div><label for="polid">Policy ID</label><input name="policy_id" id="polid" type="number" required aria-describedby="polinfo"></div>
+<div style="flex:0 0 auto;align-self:flex-end"><button type="button" class="ghost" id="pickpol">Pick a random policy only</button></div></div>
+<p class="hint" id="polinfo">Save a contract and its policy ID is filled in here, or pick a random policy on the station chosen above.</p>
+<label for="f-off">Văn phòng nộp · Filing office</label><select id="f-off" name="office_id" class="offices"></select>
+<div class="row"><div><label for="f-cd">Ngày · Claim date</label><input id="f-cd" name="claim_date" type="date"></div>
+<div><label for="f-st">Status</label><select id="f-st" name="status"><option>pending</option><option>approved</option><option>rejected</option></select></div></div>
+<div class="row"><div><label for="ctype">Loại · Claim type (= the policy's plan line)</label><select name="claim_type" id="ctype"><option>motor</option><option>health</option><option>property</option></select></div>
+<div><label for="f-amt">Số tiền · Amount (health: blank = sum of items)</label><input id="f-amt" name="amount" value="12000000" inputmode="numeric" autocomplete="off"></div></div>
+<div class="typef" data-type="motor" role="group" aria-label="Motor claim details"><div class="row"><div><label for="f-plate">plate</label><input id="f-plate" name="plate" value="51F-123.45" autocomplete="off"></div>
+<div><label for="f-dmg">damage_level</label><select id="f-dmg" name="damage_level"><option>light</option><option selected>medium</option><option>heavy</option></select></div></div>
+<label for="f-garage">garage</label><input id="f-garage" name="garage" value="Gara Phú Mỹ" autocomplete="off"><label for="f-parts">parts (comma separated)</label><input id="f-parts" name="parts" value="door,mirror" autocomplete="off"></div>
+<div class="typef" data-type="health" role="group" aria-label="Health claim details"><div class="row"><div><label for="f-hosp">hospital</label><input id="f-hosp" name="hospital" value="BV Chợ Rẫy" autocomplete="off"></div>
+<div><label for="f-days">days_inpatient</label><input id="f-days" name="days_inpatient" type="number" value="6"></div></div>
+<label for="f-items">items (CODE:COST, one per line or comma separated; each code once per claim)</label><textarea id="f-items" name="items">SURG:18000000
+DRUG:4500000</textarea></div>
+<div class="typef" data-type="property" role="group" aria-label="Property claim details"><div class="row"><div><label for="f-area">damaged_area_m2</label><input id="f-area" name="damaged_area_m2" value="35.5" autocomplete="off"></div>
+<div><label for="f-photos">photos_count</label><input id="f-photos" name="photos_count" type="number" value="8"></div></div>
+<label for="f-cause">cause</label><select id="f-cause" name="cause"><option>flood</option><option>fire</option><option>storm</option><option>theft</option></select></div>
+<div class="ex"><b>Example</b> one transaction: <button type="button" class="ghost small" id="ex-dup">health claim with the item code DRUG twice</button> the header, the <code>claim_health</code> row and the first items are inserted, then the detail table's primary key refuses the second DRUG: everything is rolled back.</div>
+<p class="hook" id="hooknote" hidden>Test hook armed in “Single rows · advanced”: this claim is sent with <code>force_fail = 1</code>.</p>
+<div class="actions"><button>File claim</button><span class="last" role="status"></span></div></form></div>
+
+<div class="panel" role="tabpanel" id="p-random" aria-labelledby="t-random" hidden>
+<h2>Thêm N dòng ngẫu nhiên · Add N random claims</h2>
+<p class="where">Random existing policies, station by region share 40/17/43, about 7% filed at another region's office. Rows for an unreachable station are reported as failed.</p>
+<form data-api="random"><div class="rnd"><button type="button" class="ghost small" id="rnd-random">Fill with random data</button><span>a random N between 5 and 50</span></div>
+<label for="f-n">N (1 – 10,000)</label><input id="f-n" name="n" type="number" value="100" min="1" max="10000">
+<div class="actions"><button>Add N claims</button><span class="last" role="status"></span></div></form></div>
+
+<div class="panel" role="tabpanel" id="p-rows" aria-labelledby="t-rows" hidden>
+<h2>Single rows · advanced</h2>
+<p class="where">The same writes one table at a time (<code>POST /api/holder</code>, <code>POST /api/policy</code>): the D7 steps by hand, and what <code>scripts/demo.py</code> calls. For normal work use <b>Contract</b>.</p>
+<form data-api="holder">
+<h3>Holder only · Người được bảo hiểm</h3>
+<div class="rnd"><button type="button" class="ghost small" id="rnd-holder">Fill with random data</button><span>name, birth year and a random region</span></div>
+<label for="f-name">Họ tên · Full name</label><input id="f-name" name="full_name" required value="Nguyễn Văn Demo" autocomplete="off">
+<div class="row"><div><label for="f-by">Năm sinh · Birth year</label><input id="f-by" name="birth_year" type="number" value="1990" required></div>
+<div><label for="f-reg">Vùng · Home region → station</label><select id="f-reg" name="home_region"><option>north</option><option>central</option><option selected>south</option></select></div></div>
+<p class="hint" id="reg-hint"></p>
+<div class="actions"><button>Add holder</button><span class="last" role="status"></span></div></form>
+<form data-api="policy">
+<h3>Policy only · Hợp đồng</h3>
+<div class="rnd"><button type="button" class="ghost small" id="rnd-policy">Fill with random data</button><span>a random existing holder, plan, dates and premium</span></div>
+<label for="f-hid">Holder ID</label><input id="f-hid" name="holder_id" type="number" required aria-describedby="hid-hint">
+<p class="hint" id="hid-hint">Add a holder above and its ID is filled in here, or type an existing holder ID. The station is found by asking each station for the holder.</p>
+<label for="f-plan">Gói · Plan</label><select id="f-plan" name="plan_code" class="plans"></select>
+<div class="row"><div><label for="f-sd">Start date</label><input id="f-sd" name="start_date" type="date"></div><div><label for="f-ed">End date (default: +1 year)</label><input id="f-ed" name="end_date" type="date"></div></div>
+<label for="f-prem">Phí · Premium (VND)</label><input id="f-prem" name="premium" value="5000000" required inputmode="numeric" autocomplete="off">
+<div class="actions"><button>Add policy</button><span class="last" role="status"></span></div></form>
+<h3>Test hook</h3>
+<label class="chk" for="f-fail"><input type="checkbox" id="f-fail"> <span><code>force_fail = 1</code> on the next claim: the API flag that <code>scripts/demo.py rollback</code> uses. It repeats the last detail-row INSERT so the database refuses it. For a failure caused by real input, use the duplicate-item example on the Claim tab.</span></label>
+</div>
+</section>
+
+<section class="card res" aria-labelledby="h-res">
+<div class="hd"><h2 id="h-res">Results · Kết quả</h2><small id="restz"></small><button type="button" class="ghost small" id="clear">Clear</button></div>
+<div id="mirror" role="status">Reference mirror: …</div>
+<div id="out" role="log" aria-live="polite" aria-labelledby="h-res"><div class="empty">Nothing added yet. Each result shows the path of the record: the form, the routing decision of the entry service, the station and its transaction statement by statement, the rows written and the reference mirror. Then “Find it” looks the row up on each station.</div></div>
+</section>
+</main>
+<script>
+const API='__API__',DASH='__DASH__';
+const $=s=>document.querySelector(s);
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const STATIONS=['north','central','south','reference'];
+const QS=new URLSearchParams(location.search);
+$('#restz').textContent='newest first · times in '+RIDB.tz;
+function chip(s){return '<span class="stchip" style="background:var(--'+(STATIONS.includes(s)?s:'ink2')+')">'+esc(s)+'</span>';}
+
+/* ---- tabs (WAI-ARIA tab pattern: arrow keys, Home, End; only the selected tab is in the Tab order) ---- */
+const TABS=[...document.querySelectorAll('[role=tab]')];
+function tab(id,focus){TABS.forEach(t=>{const on=t.id===id;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;
+  document.getElementById(t.getAttribute('aria-controls')).hidden=!on;});
+ try{history.replaceState(null,'',location.pathname+location.search+'#'+id.slice(2));}catch(e){}
+ if(focus==='tab')document.getElementById(id).focus();
+ else if(focus==='field'){const f=document.querySelector('#p-'+id.slice(2)+' input:not([type=radio]):not([disabled]),#p-'+id.slice(2)+' select');if(f)f.focus();}}
+TABS.forEach((t,i)=>{t.addEventListener('click',()=>tab(t.id));
+ t.addEventListener('keydown',e=>{let n=null;
+  if(e.key==='ArrowRight')n=TABS[(i+1)%TABS.length];else if(e.key==='ArrowLeft')n=TABS[(i+TABS.length-1)%TABS.length];
+  else if(e.key==='Home')n=TABS[0];else if(e.key==='End')n=TABS[TABS.length-1];
+  if(n){e.preventDefault();tab(n.id,'tab');}});});
+const ALIAS={holder:'rows',policy:'rows'};   /* older links */
+{let h=location.hash.slice(1);h=ALIAS[h]||h;tab(document.getElementById('t-'+h)?'t-'+h:'t-contract');}
+window.addEventListener('hashchange',()=>{let h=location.hash.slice(1);h=ALIAS[h]||h;if(document.getElementById('t-'+h))tab('t-'+h);});
+
+/* ---- calls to the entry API: never hang; a network failure is an answer too ---- */
+async function call(path,opts,ms){const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms||8000);
+ try{const r=await fetch(API+'/api/'+path,Object.assign({cache:'no-store',signal:c.signal},opts||{}));
+  let j;try{j=await r.json();}catch(e){j={ok:false,error:'HTTP '+r.status+' without a JSON answer'};}
+  const d=Date.parse(r.headers.get('Date')||'');
+  return {status:r.status,j:j,at:isNaN(d)?Date.now():d};}
+ catch(e){return {status:0,at:Date.now(),j:{ok:false,entry_service:'down',error:'The entry service does not answer'+(e&&e.name==='AbortError'?' (no reply in '+Math.round((ms||8000)/1000)+' s)':' ('+e+')')+'. Nothing was written. Start it with `make entry`.'}};}
+ finally{clearTimeout(tm);}}
+async function records(path){try{const r=await fetch(DASH+'/api/records/'+path,{cache:'no-store'});return await r.json();}catch(e){return {ok:false,error:'the dashboard app did not answer ('+e+')'};}}
+let READY=false;
+function service(r){const down=r.status===0||r.status===502||r.j.entry_service==='down';
+ const b=$('#svc');if(down){b.innerHTML='<b>✕ The entry service is not reachable.</b> '+esc(r.j.error)+' The forms stay as they are; this page checks again every 5 s.';b.hidden=false;}
+ else if(!b.hidden){b.hidden=true;b.textContent='';}
+ return !down;}
+
+/* ---- the trace: form → entry service → station (transaction) → rows → reference mirror ---- */
+function routing(what,o,j){
+ if(j.routing)return esc(j.routing.rule).replace(/-&gt;/g,'→');
+ if(what==='holder')return 'home_region = '+esc(o.home_region)+' → station '+esc(o.home_region);
+ if(what==='policy')return j.station?'holder '+esc(o.holder_id)+' is stored on '+esc(j.station)+' (each station was asked for it) → station '+esc(j.station):'each station was asked for holder '+esc(o.holder_id);
+ if(what==='claim')return j.station?'policy '+esc(o.policy_id)+' is stored on '+esc(j.station)+' (each station was asked for it) → station '+esc(j.station)+'. The filing office does not change the station.':'each station was asked for policy '+esc(o.policy_id);
+ return '';}
+function stmts(steps){const mark={ok:'✓',failed:'✗','not run':'–'},cls={ok:'',failed:'failed','not run':'notrun'},say={ok:'done',failed:'failed','not run':'not run'};
+ return '<ol class="stmts">'+steps.map(s=>'<li class="'+cls[s.outcome]+'"><span class="m" title="'+say[s.outcome]+'">'+mark[s.outcome]+'<span class="sr"> '+say[s.outcome]+'</span></span><span>'+esc(s.sql)+(s.result!=null?' → '+esc(s.result):'')+'</span>'+
+  (s.error?'<span class="e">'+esc(s.by||'the database')+': '+esc(s.error)+'</span>':'')+(s.note&&s.sql==='ROLLBACK'?'<span class="nt">'+esc(s.note)+'</span>':'')+'</li>').join('')+'</ol>';}
+function trace(r,what,o){const j=r.j,ok=!!j.ok,st=j.station,sent=r.status!==0&&r.status!==502;
+ const reached=ok||r.status===422||j.steps,down=r.status===503;
+ const li=(cls,n,t,d)=>'<li class="'+cls+'"><span class="dot" aria-hidden="true">'+(cls==='fail'?'✕':cls==='skip'?'–':n)+'</span><div class="tt">'+t+'</div><div class="td">'+d+'</div></li>';
+ let h='<ol class="trace" aria-label="Path of the record">';
+ h+=li('',1,'Form <small>this page</small>','one record → <code>POST /api/'+esc(what)+'</code>'+(what==='contract'?' (customer + contract in one request)':''));
+ if(!sent){h+=li('fail',2,'Entry service <small>no answer</small>','<b class="x">The path stopped here.</b> '+esc(j.error))+li('skip',3,'Station','not reached')+li('skip',4,'Rows written','none')+li('skip',5,'Reference mirror','not reached')+'</ol>';return h;}
+ if(!reached&&!down){h+=li('fail',2,'Entry service <small>refused before any station was written · HTTP '+r.status+'</small>','<b class="x">The path stopped here.</b> '+esc(j.error))+li('skip',3,'Station','not reached')+li('skip',4,'Rows written','none')+li('skip',5,'Reference mirror','not reached')+'</ol>';return h;}
+ h+=li('',2,'Entry service <small>routing decision</small>',routing(what,o,j));
+ const stn=(st?chip(st)+' machine '+esc(j.machine)+' · '+esc(j.address):'station');
+ if(down){h+=li('fail',3,'Station '+esc(st||'')+' <small>not reachable · HTTP 503</small>',(st?stn+'<br>':'')+'<b class="x">The path stopped here.</b> The write is refused, not redirected to another station.')+li('skip',4,'Rows written','none')+li('skip',5,'Reference mirror','not reached')+'</ol>';return h;}
+ const tx=j.steps?stmts(j.steps):'';
+ if(ok){h+=li('',3,'Station '+esc(st)+' <small>one local transaction · committed</small>',stn+tx);
+  let rows='';
+  if(j.rows&&Array.isArray(j.rows))rows=j.rows.map(x=>'<tr><td><code>'+esc(x.table)+'</code></td><td>'+esc(x.key_column)+' <b>'+esc(x.key)+'</b></td><td>'+esc(x.key)+' mod 3 = '+esc(x.mod3)+' → '+esc(x.sequence_of)+'’s sequence</td></tr>').join('');
+  else if(j.rows)rows=Object.keys(j.rows).map(t=>'<tr><td><code>'+esc(t)+'</code></td><td>'+(t==='claim'?'claim_id <b>'+esc(j.key)+'</b>':esc(j.rows[t])+' row'+(j.rows[t]>1?'s':'')+' with claim_id '+esc(j.key))+'</td><td>'+(t==='claim'?esc(j.key)+' mod 3 = '+(j.key%3)+' → '+['north','central','south'][j.key%3]+'’s sequence':'')+'</td></tr>').join('');
+  else if(j.table)rows='<tr><td><code>'+esc(j.table)+'</code></td><td>key <b>'+esc(j.key)+'</b></td><td>'+esc(j.key)+' mod 3 = '+(j.key%3)+' → '+['north','central','south'][j.key%3]+'’s sequence</td></tr>';
+  h+=li('',4,'Rows written <small>on '+esc(st)+' only</small>','<table class="rowsw"><tr><th>table</th><th>key</th><th>whose sequence made the key</th></tr>'+rows+'</table>'+(j.cross_region?'<span class="q">cross-region claim</span>: filed at an office of region '+esc(j.office_region)+', stored with its policy on '+esc(st)+'.':'')+'<div class="stored" hidden></div>');
+  const m=j.mirror||{};
+  if(m.mirrored)h+=li('',5,'Reference mirror <small>applied</small>','the same statements were replayed into the reference <span class="no">✓</span>');
+  else h+=li('warn',5,'Reference mirror <small>queued</small>','<span class="q">queued ('+esc(m.pending)+' pending)</span>: '+esc(m.error)+'. The station has the rows; the replay is retried.');
+ }else{
+  const dup=r.status===409,d=j.duplicate_of||{};
+  h+=li('fail',3,'Station '+esc(st)+(dup?' <small>stopped at the duplicate check · no INSERT was run · HTTP 409</small>':' <small>one local transaction · rolled back · HTTP '+r.status+'</small>'),stn+tx);
+  const left=('holder_left' in j)?j.holder_left:('header_left' in j)?j.header_left:null;
+  if(dup)h+=li('skip',4,'Rows written <small>none</small>','Nothing new was written: the identical record is already stored on '+esc(st)+' as <code>'+esc(d.table)+'</code> <b>'+esc(d.key)+'</b>. “Find it” below looks that row up.');
+  else h+=li('skip',4,'Rows written <small>none</small>','0 rows of this record are on '+esc(st)+'.'+(left===false?' Checked after the rollback: key '+esc(j.key)+' is not there <span class="no">✓</span>':left===true?' <span class="yes">Key '+esc(j.key)+' IS there (bug)</span>':'')+' Use “Find it” below to look.');
+  h+=li('skip',5,'Reference mirror','not reached: only committed writes are replayed, so the reference is unchanged');}
+ return h+'</ol>';}
+
+/* ---- the record as stored: read back from the station after COMMIT, table by table ---- */
+function rowsTable(t,skip){const cols=t.columns.map((c,i)=>i).filter(i=>t.columns[i]!==skip);
+ return '<div class="tw"><table><tr>'+cols.map(i=>'<th scope="col">'+esc(t.columns[i])+'</th>').join('')+'</tr>'+t.rows.map(r=>'<tr>'+cols.map(i=>'<td>'+(r[i]===null?'<i>null</i>':esc(typeof r[i]==='object'?JSON.stringify(r[i]):r[i]))+'</td>').join('')+'</tr>').join('')+'</table></div>';}
+function blk(t,extra,skip){return '<div class="blk"><div class="bh"><code>'+esc(t.table)+'</code><span>'+t.row_count+' row'+(t.row_count===1?'':'s')+'</span>'+(extra?'<small>'+extra+'</small>':'')+'</div>'+rowsTable(t,skip)+'</div>';}
+async function stored(el,st,q,what){const j=await records('stored?on='+encodeURIComponent(st)+'&'+q);el.hidden=false;
+ if(!j.tables){el.innerHTML='<div class="sh">The rows could not be read back from '+esc(st)+': '+esc(j.error||'no answer')+'</div>';return;}
+ const T={};j.tables.forEach(t=>T[t.table]=t);
+ let h='<div class="sh"><b>As stored on '+esc(st)+'</b> · read back with SELECT on '+esc(st)+' after the COMMIT (machine '+esc(j.machine)+', '+esc(j.address)+'), not copied from the form · '+j.ms+' ms</div>';
+ if(what==='claim'&&T.claim&&T.claim.rows.length){const di=T.claim.columns.indexOf('detail'),doc=T.claim.rows[0][di];
+  const rel=j.tables.filter(t=>t.table!=='claim'&&t.row_count>0),n=rel.reduce((a,t)=>a+t.row_count,0);
+  h+='<div class="sh" style="margin-top:4px">One claim became <b>'+(1+n)+' rows in '+(1+rel.length)+' tables</b>, in one transaction: the header with the <b>jsonb</b> document, and the same values again as <b>relational</b> rows.</div>';
+  h+=blk(T.claim,'the claim header (its <code>detail</code> column is shown below)','detail');
+  h+='<div class="two"><div class="blk"><div class="bh"><code>claim.detail</code><span>jsonb copy</span><small>one document in the header row</small></div><pre>'+esc(JSON.stringify(doc,null,2))+'</pre></div>'+
+   '<div>'+rel.map((t,i)=>'<div class="blk"'+(i?' style="margin-top:8px"':'')+'><div class="bh"><code>'+esc(t.table)+'</code><span>'+t.row_count+' row'+(t.row_count===1?'':'s')+'</span><small>relational copy</small></div>'+rowsTable(t)+'</div>').join('')+'</div></div>';}
+ else{const got=j.tables.filter(t=>t.row_count>0);
+  h+='<div class="sh" style="margin-top:4px">One record became <b>'+got.reduce((a,t)=>a+t.row_count,0)+' row'+(got.length===1&&got[0].row_count===1?'':'s')+' in '+got.length+' table'+(got.length===1?'':'s')+'</b> on '+esc(st)+'.</div>'+got.map(t=>blk(t)).join('');}
+ h+='<details><summary>SQL that read them back</summary>'+j.tables.map(t=>'<pre>'+esc(t.sql)+'  → '+t.row_count+' row'+(t.row_count===1?'':'s')+'</pre>').join('')+'</details>';
+ el.innerHTML=h;}
+
+/* ---- results ---- */
+function show(r,what,o,next){const j=r.j,ok=!!j.ok,e=$('#out .empty');if(e)e.remove();
+ const word=ok?'✓ WRITTEN':r.status===409?'✕ REFUSED · same record again':r.status===422?'✕ ROLLED BACK':r.status===503?'✕ REFUSED · station down':(r.status===0||r.status===502)?'✕ NO ANSWER':r.status>=500?'✕ FAILED':'✕ REFUSED';
+ const d=document.createElement('details');d.className='r '+(ok?'ok':'err');d.open=true;
+ let h='<summary><span class="badge">'+word+'</span><b>'+esc(what)+'</b><span>'+(r.status?'HTTP '+r.status:'no HTTP answer')+'</span><span>'+RIDB.stamp(r.at)+'</span></summary><div class="body">'+
+  '<div class="msg">'+esc(ok?j.message:'ERROR: '+j.error)+(j.errors&&j.errors.length?'\n'+esc(j.errors.join('\n')):'')+'</div>';
+ if(what==='random'){if(j.by_station)h+='<p>'+Object.keys(j.by_station).map(s=>chip(s)+' '+j.by_station[s].ok+' written'+(j.by_station[s].failed?', <span class="yes">'+j.by_station[s].failed+' failed</span>':'')).join(' &nbsp; ')+
+   (j.mirror&&'pending' in j.mirror?' &nbsp; reference mirror: '+(j.mirror.pending?'<span class="q">'+esc(j.mirror.pending)+' write(s) queued</span>':'<span class="no">up to date ✓</span>'):'')+'</p>';}
+ else h+=trace(r,what,o);
+ h+='<div class="fi"></div><div class="next"></div></div>';d.innerHTML=h;
+ /* "Find it": the rows of this record, looked up directly on each database */
+ const items=[];
+ if(what==='contract'){const k=j.keys||{};const hid=j.holder_id||k.policyholder,pid=j.policy_id||k.policy;
+  if(hid&&j.customer!=='existing')items.push({table:'policyholder',key:hid,label:'customer (policyholder) '+hid});if(pid)items.push({table:'policy',key:pid,label:'policy '+pid});}
+ else if(what!=='random'&&j.key&&(ok||r.status===422))items.push({table:{holder:'policyholder',policy:'policy',claim:'claim'}[what],key:j.key,label:what+' '+j.key});
+ if(r.status===409&&j.duplicate_of){items.length=0;items.push({table:j.duplicate_of.table,key:j.duplicate_of.key,label:'the existing '+j.duplicate_of.table+' '+j.duplicate_of.key});}
+ if(items.length&&(ok||r.status===422||r.status===409))RIDB.find(d.querySelector('.fi'),items,{owner:j.station,note:ok?'the row is on exactly one station: its own':r.status===409?'the record that is already stored':'after the rollback: look for the key the transaction used'});
+ if(ok&&what!=='random'&&d.querySelector('.stored')){
+  const q=what==='contract'?(j.customer==='existing'?'':'holder_id='+j.holder_id+'&')+'policy_id='+j.policy_id:what==='holder'?'holder_id='+j.key:what==='policy'?'policy_id='+j.key:'claim_id='+j.key;
+  stored(d.querySelector('.stored'),j.station,q,what);}
+ const nx=d.querySelector('.next');
+ (next||[]).forEach(n=>{let b;if(n.href){b=document.createElement('a');b.href=n.href;b.textContent=n.label;}else{b=document.createElement('button');b.type='button';b.className=n.ghost?'ghost small':'small';b.textContent=n.label;b.onclick=n.go;}nx.appendChild(b);});
+ const out=$('#out');[...out.querySelectorAll('details.r')].slice(3).forEach(x=>x.open=false);   /* the four newest stay open: holder → policy → claim stays in view */
+ out.prepend(d);try{d.scrollIntoView({block:'nearest'});}catch(e){}return word;}
+$('#clear').onclick=()=>{$('#out').innerHTML='<div class="empty">Cleared.</div>';};
+
+/* ---- the forms ---- */
+function dedupe(text){const seen={},out=[];text.split(/[,\n]/).forEach(x=>{const c=x.split(':')[0].trim();if(!x.trim()||seen[c])return;seen[c]=1;out.push(x.trim());});return out.join('\n');}
+function hasDup(text){const seen={};return text.split(/[,\n]/).some(x=>{const c=x.split(':')[0].trim();if(!c)return false;if(seen[c])return true;seen[c]=1;return false;});}
+/* same name + birth year + region already stored? Not an error (two people can share them): the user chooses */
+let ACK='';
+async function sameCustomer(f,o){const key=[o.full_name,o.birth_year,o.home_region].join('|'),box=$('#c-match');
+ if(ACK===key){box.hidden=true;return false;}
+ const j=await records('search?exact=1&limit=5&name='+encodeURIComponent(o.full_name)+'&birth_year='+encodeURIComponent(o.birth_year)+'&region='+encodeURIComponent(o.home_region)+'&on='+encodeURIComponent(o.home_region));
+ if(!j.rows||!j.rows.length){box.hidden=true;return false;}
+ box.innerHTML='<b>'+j.matches+' existing customer'+(j.matches>1?'s':'')+' match</b> this name, birth year and region on '+esc(o.home_region)+'. Two people can share them, so choose:<div class="opts">'+
+  j.rows.map(x=>'<button type="button" class="ghost small" data-id="'+esc(x.holder_id)+'">Use existing customer '+esc(x.holder_id)+' ('+esc(x.contracts)+' contract'+(x.contracts===1?'':'s')+')</button>').join('')+
+  '<button type="button" class="small" data-new="1">New customer anyway</button></div>';
+ box.hidden=false;
+ box.querySelectorAll('button').forEach(b=>b.onclick=()=>{box.hidden=true;
+  if(b.dataset.new){ACK=key;f.requestSubmit();}
+  else{$('#c-old').checked=true;who();$('#c-hid').value=b.dataset.id;holderHint();$('#c-hid').focus();}});
+ return true;}
+async function jump(to,id,st){let f;
+ if(to==='policy'){tab('t-rows');f=document.querySelector('form[data-api=policy]');$('#f-hid').value=id;
+  $('#hid-hint').textContent='Holder '+id+(st?', stored on '+st:'')+': the policy goes to the same station.';$('#f-hid').focus();}
+ else{tab('t-claim');f=$('#f-claim');$('#polid').value=id;await polinfo();$('#polid').focus();}
+ try{f.scrollIntoView({block:to==='policy'?'center':'start',behavior:'auto'});}catch(e){}
+ f.classList.remove('jumped');void f.offsetWidth;f.classList.add('jumped');}
+async function send(f,what,o){const last=f.querySelector('.last'),b=f.querySelector('button:not([type=button])');
+ b.disabled=true;last.className='last busy';last.textContent='sending…';
+ const r=await call(what,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)},what==='random'?900000:60000);
+ const j=r.j,next=[];service(r);
+ /* the chain holder → policy → claim: one click from the result jumps to the next object's form */
+ if(j.ok&&what==='contract'){ACK='';const pid=j.policy_id;$('#polid').value=pid;polinfo();
+  next.push({label:'Next: file a claim on policy '+pid+' →',go:()=>jump('claim',pid)});next.push({label:'Open the customer in Records',href:DASH+'/records?holder='+encodeURIComponent(j.holder_id)});}
+ if(j.ok&&what==='holder'){const hid=j.key,st=j.station;$('#f-hid').value=hid;$('#hid-hint').textContent='Holder '+hid+' from the form above, stored on '+st+'.';
+  next.push({label:'Next: add a policy for holder '+hid+' →',go:()=>jump('policy',hid,st)});next.push({label:'Open the customer in Records',href:DASH+'/records?holder='+encodeURIComponent(hid)});}
+ if(j.ok&&what==='policy'){const pid=j.key;$('#polid').value=pid;polinfo();next.push({label:'Next: file a claim on policy '+pid+' →',go:()=>jump('claim',pid)});}
+ if(what==='claim'&&r.status===422&&o.claim_type==='health'&&hasDup($('#f-items').value))
+  next.push({label:'Remove the duplicate item and send the same claim again →',go:()=>{$('#f-items').value=dedupe($('#f-items').value);tab('t-claim');$('#f-claim').requestSubmit();}});
+ if(r.status===409)next.push({label:'Write it anyway: this repeat is intended (allow_duplicate = 1)',ghost:true,go:()=>send(f,what,Object.assign({},o,{allow_duplicate:'1'}))});
+ const word=show(r,what,o,next);
+ last.className='last '+(j.ok?'ok':'err');
+ last.textContent=j.ok?(what==='random'?'✓ '+j.written+' written'+(j.failed?', '+j.failed+' failed':''):what==='contract'?'✓ contract written to '+j.station+': customer '+j.holder_id+', policy '+j.policy_id:'✓ '+what+' '+j.key+' written to '+j.station)+' · path in Results'
+  :word+(r.status?' (HTTP '+r.status+')':'')+' · nothing written · path in Results';
+ b.disabled=false;status();}
+document.querySelectorAll('form').forEach(f=>f.addEventListener('submit',async e=>{e.preventDefault();
+ const fd=new FormData(f),o={};for(const[k,v]of fd.entries()){if(v!=='')o[k]=v;}
+ const what=f.dataset.api;delete o.who;
+ if(what==='claim'){const t=o.claim_type;f.querySelectorAll('.typef').forEach(x=>{if(x.dataset.type!==t)x.querySelectorAll('[name]').forEach(i=>delete o[i.name]);});
+  if($('#f-fail').checked)o.force_fail='1';}
+ if(what==='contract'&&!o.holder_id&&await sameCustomer(f,o))return;
+ send(f,what,o);}));
+function types(){const t=$('#ctype').value;document.querySelectorAll('.typef').forEach(x=>x.style.display=x.dataset.type===t?'':'none');}
+$('#ctype').addEventListener('change',types);types();
+async function polinfo(){const v=$('#polid').value,p=$('#polinfo');p.className='hint';if(!v){p.textContent='';return;}
+ const r=await call('policy-info?policy_id='+encodeURIComponent(v)),j=r.j;if($('#polid').value!==v)return;
+ if(j.plan_line){$('#ctype').value=j.plan_line;types();
+  p.textContent='Policy '+j.policy_id+': '+j.plan_line+' plan, on '+j.station+' (machine '+j.machine+', '+j.address+'), holder region '+j.holder_region+'. The claim will be stored on '+j.station+'.';}
+ else{p.className='hint warn';p.textContent=j.error;}}
+$('#polid').addEventListener('change',polinfo);
+const REG3=['north','central','south'];
+async function pickPolicy(){const st=$('#cl-st').value||RND.pick(REG3),r=await call('sample?station='+st+'&table=policy');service(r);
+ if(r.j.key){$('#polid').value=r.j.key;await polinfo();return r.j;}show(r,'pick a random policy on '+st,{});return null;}
+$('#pickpol').onclick=pickPolicy;
+
+/* ---- "Fill with random data": valid values in every field, different on each press; it fills, it does not submit ---- */
+const RND={int:(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick:a=>a[Math.floor(Math.random()*a.length)],
+ some:(a,n)=>{const c=a.slice(),o=[];while(o.length<n&&c.length)o.push(c.splice(Math.floor(Math.random()*c.length),1)[0]);return o;},
+ day:off=>RIDB.stamp(Date.now()+off*86400000).slice(0,10)};
+/* four-word names: the generated data uses shorter ones, so a random name does not meet an existing customer */
+const FAM=['Nguyễn','Trần','Lê','Phạm','Hoàng','Huỳnh','Phan','Vũ','Võ','Đặng','Bùi','Đỗ','Hồ','Ngô','Dương','Lý'],
+ MID=['Văn','Thị','Hữu','Đức','Minh','Ngọc','Thanh','Quốc','Gia','Xuân','Thu','Kim'],
+ GV1=['Bảo','Khánh','Tuệ','Phương','Hải','Thiên','Nhật','Hoài','Diệu','Trúc','Mỹ','Tường','Bích','Cẩm','Đăng','Quỳnh'],
+ GV2=['An','Bình','Chi','Dũng','Giang','Hà','Hạnh','Hiếu','Hoa','Hùng','Khoa','Lan','Linh','Long','Mai','Nam','Nga','Nhi','Phúc','Quân','Sơn','Tâm','Thảo','Trang','Tú','Uyên','Vy','Yến'],
+ GARAGE=['Gara Phú Mỹ','Gara Tân Bình','Gara Hòa Khánh','Gara Cầu Giấy','Gara Thủ Đức','Gara Hải Châu','Gara Long Biên'],
+ HOSP=['BV Chợ Rẫy','BV Bạch Mai','BV Đà Nẵng','BV Từ Dũ','BV Hoàn Mỹ','BV Đa khoa Tây Ninh','BV Việt Đức'],
+ PARTS=['bumper','headlight','door','mirror','windshield','hood','fender','tail_light'],
+ ITEMS=[['BED',5,30],['DRUG',2,200],['SURG',50,800],['LAB',3,50],['IMG',5,80]];
+const rName=()=>RND.pick(FAM)+' '+RND.pick(MID)+' '+RND.pick(GV1)+' '+RND.pick(GV2);
+function rOption(sel){const o=[...sel.options].filter(x=>x.value&&x.value!=='PL99');if(o.length)sel.value=RND.pick(o).value;}
+function rPolicyFields(plan,sd,ed,prem){rOption(plan);const off=-RND.int(0,300);sd.value=RND.day(off);ed.value=RND.day(off+365);prem.value=String(RND.int(20,300)*100000);}
+$('#rnd-contract').onclick=async()=>{const pin=$('#c-pin').value;$('#c-match').hidden=true;
+ if($('#c-old').checked){const st=pin||RND.pick(REG3),r=await call('sample?station='+st+'&table=policyholder');service(r);
+  if(r.j.key){$('#c-hid').value=r.j.key;holderHint();}else{show(r,'pick a random customer on '+st,{});return;}}
+ else{$('#c-name').value=rName();$('#c-by').value=RND.int(1950,2005);$('#c-reg').value=pin||RND.pick(REG3);hints();}
+ rPolicyFields($('#c-plan'),$('#c-sd'),$('#c-ed'),$('#c-prem'));};
+$('#rnd-claim').onclick=async()=>{const pol=await pickPolicy();if(!pol)return;const t=$('#ctype').value;
+ rOption($('#f-off'));$('#f-cd').value=RND.day(-RND.int(0,600));rOption($('#f-st'));
+ if(t==='motor'){$('#f-plate').value=RND.pick(['29A','30F','43A','51F','59C','60A','70A','92B'])+'-'+RND.int(100,999)+'.'+RND.int(10,99);rOption($('#f-dmg'));
+  $('#f-garage').value=RND.pick(GARAGE);$('#f-parts').value=RND.some(PARTS,RND.int(1,3)).join(',');$('#f-amt').value=String(RND.int(10,900)*100000);}
+ else if(t==='health'){$('#f-hosp').value=RND.pick(HOSP);$('#f-days').value=RND.int(0,20);
+  const it=RND.some(ITEMS,RND.int(1,4)).map(x=>[x[0],RND.int(x[1],x[2])*100000]);     /* each code once */
+  $('#f-items').value=it.map(x=>x[0]+':'+x[1]).join('\n');$('#f-amt').value=String(it.reduce((a,x)=>a+x[1],0));}
+ else{$('#f-area').value=(RND.int(20,1200)/10).toFixed(1);rOption($('#f-cause'));$('#f-photos').value=RND.int(0,30);$('#f-amt').value=String(RND.int(50,5000)*100000);}};
+$('#rnd-holder').onclick=()=>{$('#f-name').value=rName();$('#f-by').value=RND.int(1950,2005);$('#f-reg').value=RND.pick(REG3);hints();};
+$('#rnd-policy').onclick=async()=>{const st=RND.pick(REG3),r=await call('sample?station='+st+'&table=policyholder');service(r);
+ if(!r.j.key){show(r,'pick a random holder on '+st,{});return;}
+ $('#f-hid').value=r.j.key;$('#hid-hint').textContent='A random existing holder, stored on '+r.j.station+' (machine '+r.j.machine+').';
+ rPolicyFields($('#f-plan'),$('#f-sd'),$('#f-ed'),$('#f-prem'));};
+$('#rnd-random').onclick=()=>{$('#f-n').value=RND.int(5,50);};
+$('#f-fail').addEventListener('change',()=>{$('#hooknote').hidden=!$('#f-fail').checked;});
+/* example with real input: a health claim whose items repeat a code */
+$('#ex-dup').onclick=async()=>{const r=await call('sample?station=north&table=policy&line=health');service(r);
+ if(!r.j.key){show(r,'pick a north health policy',{});return;}
+ $('#polid').value=r.j.key;await polinfo();$('#ctype').value='health';types();$('#f-amt').value='';
+ $('#f-items').value='SURG:18000000\nDRUG:4500000\nDRUG:1200000';$('#f-items').focus();};
+/* contract: new or existing customer */
+function who(){const old=$('#c-old').checked;$('#who-new').hidden=old;$('#who-old').hidden=!old;
+ ['#c-name','#c-by','#c-reg'].forEach(s=>$(s).disabled=old);$('#c-hid').disabled=!old;$('#c-hid').required=old;}
+$('#c-new').addEventListener('change',who);$('#c-old').addEventListener('change',who);
+async function holderHint(){const v=$('#c-hid').value,p=$('#c-hid-hint');p.className='hint';if(!v){p.textContent='Type a holder ID, or find the customer by name and pick one.';return;}
+ const j=await records('customer?holder_id='+encodeURIComponent(v));if($('#c-hid').value!==v)return;
+ if(j.found)p.textContent='Customer '+j.customer.holder_id+': '+j.customer.full_name+', born '+j.customer.birth_year+', '+j.customer.home_region+' · stored on '+j.stored_on.station+' (machine '+j.stored_on.machine+'), '+j.contracts.length+' contract(s). The new contract goes to '+j.stored_on.station+'.';
+ else{p.className='hint warn';p.textContent=j.message||j.error||'not found';}}
+$('#c-hid').addEventListener('change',holderHint);
+async function findCustomer(){const q=$('#c-find').value.trim(),ul=$('#c-pick');if(!q){ul.innerHTML='';return;}
+ ul.innerHTML='<li class="none">searching each station…</li>';
+ const j=await records('search?limit=8&name='+encodeURIComponent(q));
+ if(!j.rows){ul.innerHTML='<li class="none">'+esc(j.error||'no answer')+'</li>';return;}
+ const bad=(j.asked||[]).filter(a=>!a.ok).map(a=>a.station);
+ ul.innerHTML=(j.rows.slice(0,8).map(x=>'<li><button type="button" data-id="'+esc(x.holder_id)+'">'+chip(x.stored_on)+'<span><b>'+esc(x.holder_id)+'</b> · '+esc(x.full_name)+' · '+esc(x.birth_year)+' · '+esc(x.contracts)+' contract(s)</span></button></li>').join('')||'<li class="none">0 customers match “'+esc(q)+'” on '+(j.asked||[]).filter(a=>a.ok).map(a=>a.station).join(', ')+'</li>')+
+  (j.matches>8?'<li class="none">'+esc(j.matches)+' match; the 8 newest are shown. Records has the full search.</li>':'')+(bad.length?'<li class="none">✕ no answer from '+esc(bad.join(', '))+'</li>':'');
+ ul.querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#c-hid').value=b.dataset.id;ul.innerHTML='';holderHint();});}
+$('#c-findgo').onclick=findCustomer;$('#c-find').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findCustomer();}});
+$('#c-badplan').onclick=()=>{const s=$('#c-plan');if(!s.querySelector('option[value=PL99]')){const o=document.createElement('option');o.value='PL99';o.textContent='PL99 · not in the plan table (example)';s.appendChild(o);}s.value='PL99';s.focus();};
+
+/* ---- which stations are up (the shell's database list tells us) ---- */
+let DOWN=[];
+function regHint(sel,hint){const s=$(sel).value,p=$(hint);
+ if(DOWN.includes(s)){p.className='hint warn';p.textContent='✕ '+s+' is DOWN: this record would be refused (HTTP 503). A write is never redirected to another station.';}
+ else{p.className='hint';p.textContent='';}}
+function hints(){regHint('#c-reg','#c-reg-hint');regHint('#f-reg','#reg-hint');}
+$('#c-reg').addEventListener('change',hints);$('#f-reg').addEventListener('change',hints);
+document.addEventListener('ridb:state',e=>{const j=e.detail;DOWN=j.order.filter(s=>j.tiles[s]&&j.tiles[s].state==='down');
+ const w=$('#stwarn'),t=DOWN.length?'✕ Not reachable: '+DOWN.join(', ')+'. Writes that belong there are refused (HTTP 503), not redirected.':'';
+ if(w.textContent!==t)w.textContent=t;w.hidden=!t;hints();});
+
+/* ---- entry service state, reference mirror queue, catalogs ---- */
+async function init(){const c=await call('config');if(!service(c)||!c.j.stations)return;
+ if(c.j.q3&&!$('#f-cd').value)$('#f-cd').value=c.j.q3.month+'-15';
+ const k=await call('catalog');if(!service(k))return;
+ if(k.j.plans)document.querySelectorAll('.plans').forEach(s=>s.innerHTML=k.j.plans.map(p=>'<option value="'+esc(p[0])+'">'+esc(p[0])+' · '+esc(p[1])+' ('+esc(p[2])+')</option>').join(''));
+ if(k.j.offices)$('.offices').innerHTML=k.j.offices.map(o=>'<option value="'+esc(o[0])+'"'+(c.j.q3&&o[0]==c.j.q3.office_id?' selected':'')+'>'+esc(o[0])+' · '+esc(o[1])+' ('+esc(o[2])+')</option>').join('');
+ READY=!!(k.j.plans&&k.j.offices);
+ if(!READY){const m=$('#mirror');m.className='warn';m.textContent='Plans and offices could not be read: '+(k.j.error||'no station answered')+'. Trying again.';}}
+async function status(){const r=await call('status',null,6000),m=$('#mirror');
+ if(!service(r)||!('pending' in r.j)){m.className='warn';m.textContent='Reference mirror: unknown, the entry service does not answer.';return;}
+ const j=r.j,t='Reference mirror: '+(j.pending?j.pending+' write(s) queued, last error: '+j.last_error:'up to date')+(j.unverified?', '+j.unverified+' unknown-outcome write(s) to check':'');
+ m.className=j.pending||j.unverified?'warn':'';if(m.textContent!==t)m.textContent=t;
+ if(!READY)init();}
+(async()=>{
+ const today=RIDB.stamp().slice(0,10);$('#c-sd').value=today;   /* the app's date: UTC+7 */
+ $('#c-name').value=rName();$('#c-by').value=RND.int(1950,2005);  /* a new customer each time the page opens; region stays south */
+ await init();
+ /* links from Records: ?holder=N (new contract for this customer), ?policy=N (file a claim on this contract) */
+ if(QS.get('holder')){$('#c-old').checked=true;who();$('#c-hid').value=QS.get('holder');holderHint();tab('t-contract');}
+ if(QS.get('policy')){$('#polid').value=QS.get('policy');polinfo();tab('t-claim');}
+ status();setInterval(status,5000);})();
+who();
+</script></body></html>

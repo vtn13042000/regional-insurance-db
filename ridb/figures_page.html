@@ -1,55 +1,49 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Figures N1–N5</title>
+<title>Figures · Regional Insurance DB</title>
 <!-- Figures N1–N5 view (extra beyond the assignment), served by the dashboard app at /figures.
      No external resources. Every block says where its numbers come from: "live, read now" or
-     "measured by make bench". The figure wording comes from the server (figures_app.FIGURE_VI). -->
+     "measured by make bench". The figure wording comes from the server (figures_app.FIGURE_VI).
+     Colours, base typography, the page header and the navigation come from ridb/shell.py. -->
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#667085;--line:#d9dde3;--ok:#127a3e;--okbg:#e7f6ec;--bad:#b42318;--badbg:#fdecea;--warn:#9a5b00;
- --north:#2563eb;--central:#c2410c;--south:#047857;--reference:#7c3aed}
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{padding:10px 16px;background:#1d2330;color:#fff;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
-header h1{font-size:17px;margin:0}header a{color:#9cc0ff}header .here{color:#fff;font-weight:600;text-decoration:none;border-bottom:2px solid #9cc0ff}
-header .note{font-size:12px;color:#c7cbd4}
 .wrap{padding:12px 16px;display:grid;gap:12px;max-width:1880px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
 .fh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-.fn{font-size:18px;font-weight:800;color:#1d2330;background:#eef0f3;border-radius:6px;padding:0 8px}
+.fn{font-size:18px;font-weight:800;color:var(--ink);background:var(--inset);border-radius:6px;padding:0 8px}
 .fq{font-size:15px;font-weight:600;color:var(--ink);font-family:"Segoe UI","Helvetica Neue",Roboto,Arial,"Liberation Sans","Noto Sans","DejaVu Sans",system-ui,sans-serif;min-width:0}
 .vi{font-family:"Segoe UI","Helvetica Neue",Roboto,Arial,"Liberation Sans","Noto Sans","DejaVu Sans",system-ui,sans-serif}
 .blk{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
 .badge{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
-.b-live{background:#e8f1ff;color:#1d4ed8;border:1px solid #93b4f5}.b-meas{background:#f3eefe;color:#5b21b6;border:1px solid #c4b0f3}
-.b-pred{background:#fff6e5;color:var(--warn);border:1px solid #e3b35b}
+.b-live{background:var(--infobg);color:var(--info);border:1px solid var(--infoline)}.b-meas{background:var(--purplebg);color:var(--purple);border:1px solid var(--purpleline)}
+.b-pred{background:var(--warnbg);color:var(--warn);border:1px solid var(--warnline)}
 .b-ok{background:var(--okbg);color:var(--ok);border:1px solid var(--ok)}.b-bad{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
-.b-mute{background:#eef0f3;color:#475467;border:1px solid #c5cad3}
+.b-mute{background:var(--inset);color:var(--ink2);border:1px solid var(--ctl)}
 .src{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0;font-size:12px;color:var(--mute)}
-.err{background:var(--badbg);color:var(--bad);border:1px solid #f1b5ae;border-radius:6px;padding:5px 9px;margin:6px 0;word-break:break-word;font-weight:500}
+.err{background:var(--badbg);color:var(--bad);border:1px solid var(--badline);border-radius:6px;padding:5px 9px;margin:6px 0;word-break:break-word;font-weight:500}
 .meta{font-size:12px;color:var(--mute)}
-.chip{display:inline-block;padding:0 7px;border-radius:9px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;color:var(--on-station);font-size:12px;font-weight:600;white-space:nowrap}
 .tblwrap{overflow-x:auto;margin-top:6px}
 table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
-th,td{padding:3px 9px;text-align:left;border-bottom:1px solid #eef0f3;vertical-align:top}
-th{background:#f1f3f6;color:#475467;font-weight:600;white-space:nowrap}
+th,td{padding:3px 9px;text-align:left;border-bottom:1px solid var(--line2);vertical-align:top}
+th{background:var(--inset);color:var(--ink2);font-weight:600;white-space:nowrap}
 td.n,th.n{text-align:right;white-space:nowrap}
-td code,li code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f6;padding:0 3px;border-radius:3px}
-.why{margin-top:8px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px}
+td code,li code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--inset);padding:0 3px;border-radius:3px}
+.why{margin-top:8px;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px}
 .why ul{margin:4px 0 0;padding-left:18px}.why li{margin:2px 0}
-.bar{display:flex;width:180px;height:12px;border-radius:3px;overflow:hidden;position:relative;background:#eef0f3}
+.bar{display:flex;width:180px;height:12px;border-radius:3px;overflow:hidden;position:relative;background:var(--inset)}
 .bar span{display:block;height:100%}
-.bar i{position:absolute;top:-2px;bottom:-2px;width:0;border-left:1.5px dashed #1d2330}
-button{font:inherit;font-weight:600;padding:4px 14px;border-radius:6px;border:0;background:#1d4ed8;color:#fff;cursor:pointer}
-button:disabled{background:#94a3b8;cursor:wait}
-a.btn{display:inline-block;font-size:12px;padding:1px 8px;border-radius:5px;background:#eef2ff;border:1px solid #c7d2fe;color:#1d4ed8;text-decoration:none;white-space:nowrap}
+.bar i{position:absolute;top:-2px;bottom:-2px;width:0;border-left:1.5px dashed var(--ink)}
+button{font:inherit;font-weight:600;padding:4px 14px;border-radius:6px;border:0;background:var(--btn);color:var(--btn-ink);cursor:pointer}
+button:disabled{background:var(--dis);color:var(--dis-ink);cursor:wait}
+a.btn{display:inline-block;font-size:12px;padding:1px 8px;border-radius:5px;background:var(--accbg);border:1px solid var(--infoline);color:var(--link);text-decoration:none;white-space:nowrap}
 .fs{display:block;white-space:nowrap}
 .mono{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 @media (max-width:1300px){.cols{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
 <header><h1>Figures N1–N5</h1>
-<nav><a href="/">dashboard</a> · <a href="/query">query</a> · <a class="here" href="/figures">figures</a> · <a id="entrylink" href="#">entry UI</a></nav>
 <span class="note">extra beyond the assignment: the five figures to explain, with their numbers and where they come from; read-only</span></header>
-<div class="wrap">
+<main class="wrap" id="main" tabindex="-1">
 
 <div class="card" id="c-top"><div id="top" class="meta">loading…</div></div>
 
@@ -92,17 +86,17 @@ a.btn{display:inline-block;font-size:12px;padding:1px 8px;border-radius:5px;back
 <div class="card" id="N5"><div class="fh"><span class="fn">N5</span><div class="fq" id="q-N5"></div></div>
  <div class="src" id="s-N5"></div><div id="b-N5">loading…</div>
  <div class="why"><b>Why</b> <span class="meta">(from docs/RESULTS_NOTES.md, N5)</span><ul id="why5"></ul></div></div>
-</div>
+</main>
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
-const COL={north:'#2563eb',central:'#c2410c',south:'#047857',reference:'#7c3aed'};
+const COL={north:'var(--north)',central:'var(--central)',south:'var(--south)',reference:'var(--reference)'};
 const ST=['north','central','south'];
 let META=null,N3S=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const fmt=(n,d)=>n==null?'—':Number(n).toLocaleString('en-US',d!=null?{minimumFractionDigits:d,maximumFractionDigits:d}:{});
 const mib=b=>b==null?'—':(b/1048576).toFixed(2)+' MiB';
-const chip=s=>'<span class="chip" style="background:'+(COL[s]||'#475467')+'">'+esc(s)+'</span>';
+const chip=s=>'<span class="chip" style="background:'+(COL[s]||'var(--ink2)')+'">'+esc(s)+'</span>';
 function srcBadge(src){if(!src)return '<span class="badge b-mute">source unknown</span>';
  if(src.kind==='live')return '<span class="badge b-live">live, read now</span>'+(src.load_id?' <span>load '+esc(src.load_id)+'</span>':'')+(src.how?' <span>· '+esc(src.how)+'</span>':'');
  return '<span class="badge b-meas">'+esc(src.label)+'</span>';}
@@ -114,7 +108,7 @@ function errBox(e){return '<div class="err">'+esc(e)+'</div>';}
 // ------------------------------------------------------------------ meta
 async function init(){
  try{META=await getJ('/api/figures/meta');}catch(e){$('#top').innerHTML=errBox('cannot load /api/figures/meta: '+e);return;}
- $('#entrylink').href=META.apps.entry;
+
  for(const k of ['N1','N2','N3','N4','N5'])$('#q-'+k).textContent='“'+META.figures[k]+'”';
  document.querySelectorAll('.ffs').forEach(e=>e.textContent=fmt(META.fdw_fetch_size));
  const m=META.measured,f=META.files;
@@ -123,7 +117,7 @@ async function init(){
   (META.live_load.load_id?' (load <b>'+esc(META.live_load.load_id)+'</b>, dataset '+esc(META.live_load.dataset)+')':'')+(META.live_load_error?' — '+esc(META.live_load_error):'')+
   ' · '+(m?'<span class="badge b-meas">'+esc(m.label)+'</span> read from <code>results/</code> (dataset '+esc(m.dataset)+')':'<span class="badge b-bad">no measured files: '+esc(META.measured_error)+'</span>')+
   (m&&META.live_load.load_id&&m.load_id!==META.live_load.load_id?'<div class="meta" style="margin-top:3px">The measured run and the running databases are different loads ('+esc(m.load_id)+' vs '+esc(META.live_load.load_id)+'), and the live data may include rows inserted since (e.g. by D7), so live and measured numbers can differ slightly.</div>':'')+
-  '<div class="meta" style="margin-top:3px">files: '+Object.entries(f).map(([k,v])=>'<code>results/'+esc(k)+'</code> '+(v.present?'✓'+(v.count!=null?' ('+v.count+')':''):'<b style="color:#b42318">missing</b>')).join(' · ')+'</div>';
+  '<div class="meta" style="margin-top:3px">files: '+Object.entries(f).map(([k,v])=>'<code>results/'+esc(k)+'</code> '+(v.present?'✓'+(v.count!=null?' ('+v.count+')':''):'<b style="color:var(--bad)">missing</b>')).join(' · ')+'</div>';
  loadN1();loadN3();loadN4();loadN5();loadDelay();
  $('#n2go').onclick=loadN2;$('#n3go').onclick=measure;$('#n3dly').onclick=loadDelay;
  $('#s-N2').innerHTML='<span class="badge b-live">live, computed when you press the button</span>';}
@@ -193,7 +187,7 @@ async function measure(){const b=$('#n3go');b.disabled=true;const t0=Date.now();
  for(const it of j.items){const s=saved[it.key];
   if(it.error){h+='<tr><td><b>'+esc(it.key)+'</b></td><td colspan="5">'+errBox(it.error)+'</td></tr>';continue;}
   const ref=s?(st==='on'?s.median_on_ms:s.median_off_ms):null;
-  h+='<tr><td><b>'+esc(it.key)+'</b></td><td class="mono">'+it.times_ms.map((t,i)=>'<span style="'+(i?'':'color:#98a2b3;text-decoration:line-through')+'">'+t.toFixed(1)+'</span>').join(' ')+'</td><td class="n"><b>'+fmt(it.median_ms,1)+'</b></td><td class="n">'+(s?fmt(s.median_off_ms,1):'—')+'</td><td class="n">'+(s?fmt(s.median_on_ms,1):'—')+'</td><td>'+(ref&&(st==='on'||st==='off')?(Math.abs(it.median_ms-ref)<META.delay_ms?'≈ the saved '+esc(st)+' median (within one '+META.delay_ms+' ms round trip)':'×'+(it.median_ms/ref).toFixed(2)+' of the saved '+esc(st)+' median'):'<span class="meta">delay state '+esc(st)+'</span>')+'</td></tr>';}
+  h+='<tr><td><b>'+esc(it.key)+'</b></td><td class="mono">'+it.times_ms.map((t,i)=>'<span style="'+(i?'':'color:var(--mute);text-decoration:line-through')+'">'+t.toFixed(1)+'</span>').join(' ')+'</td><td class="n"><b>'+fmt(it.median_ms,1)+'</b></td><td class="n">'+(s?fmt(s.median_off_ms,1):'—')+'</td><td class="n">'+(s?fmt(s.median_on_ms,1):'—')+'</td><td>'+(ref&&(st==='on'||st==='off')?(Math.abs(it.median_ms-ref)<META.delay_ms?'≈ the saved '+esc(st)+' median (within one '+META.delay_ms+' ms round trip)':'×'+(it.median_ms/ref).toFixed(2)+' of the saved '+esc(st)+' median'):'<span class="meta">delay state '+esc(st)+'</span>')+'</td></tr>';}
  h+='</table></div><div class="meta">'+esc(j.method)+'. The first run (struck through) also opens the postgres_fdw connections.</div>';
  $('#b-N3m').innerHTML=h;}
 

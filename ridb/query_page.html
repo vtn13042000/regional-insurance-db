@@ -1,24 +1,19 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Query · Q1–Q5 · retrieval graph</title>
+<title>Queries · Regional Insurance DB</title>
 <!-- Query page (extra beyond the assignment), served by the dashboard app at /query.
-     No external resources: plain SVG + vanilla JS, so it works on a LAN without internet. -->
+     No external resources: plain SVG + vanilla JS, so it works on a LAN without internet.
+     Colours, base typography, the page header and the navigation come from ridb/shell.py. -->
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#667085;--line:#d9dde3;--ok:#127a3e;--okbg:#e7f6ec;--bad:#b42318;--badbg:#fdecea;--warn:#9a5b00;
- --north:#2563eb;--central:#c2410c;--south:#047857;--reference:#7c3aed}
-*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{padding:10px 16px;background:#1d2330;color:#fff;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
-header h1{font-size:17px;margin:0}header a{color:#9cc0ff}header .here{color:#fff;font-weight:600;text-decoration:none;border-bottom:2px solid #9cc0ff}
-header .note{font-size:12px;color:#c7cbd4}
 .wrap{padding:12px 16px;display:grid;gap:12px;max-width:1880px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
 .card h3{margin:0 0 8px;font-size:15px}
 .ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end}
 .ctl label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
-.ctl select,.ctl input{font:inherit;padding:4px 6px;border:1px solid #b8bfca;border-radius:5px;background:#fff;color:var(--ink)}
+.ctl select,.ctl input{font:inherit;padding:4px 6px;border:1px solid var(--ctl);border-radius:5px;background:var(--card);color:var(--ink)}
 .ctl .chk{flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink)}
-button{font:inherit;font-weight:600;padding:6px 18px;border-radius:6px;border:0;background:#1d4ed8;color:#fff;cursor:pointer}
-button:disabled{background:#94a3b8;cursor:wait}
+button{font:inherit;font-weight:600;padding:6px 18px;border-radius:6px;border:0;background:var(--btn);color:var(--btn-ink);cursor:pointer}
+button:disabled{background:var(--dis);color:var(--dis-ink);cursor:wait}
 #qdesc{font-size:13px;color:var(--mute);margin-top:6px}
 #qdesc .qvi,.qvi{font-size:15px;color:var(--ink);font-weight:600}
 .qen{font-size:12px;color:var(--mute)}
@@ -28,73 +23,72 @@ button:disabled{background:#94a3b8;cursor:wait}
 .qvi,#q{font-family:"Segoe UI","Helvetica Neue",Roboto,Arial,"Liberation Sans","Noto Sans","DejaVu Sans",system-ui,sans-serif}
 .badge{display:inline-block;padding:1px 9px;border-radius:10px;font-size:13px;font-weight:600}
 .b-ok{background:var(--okbg);color:var(--ok);border:1px solid var(--ok)}.b-bad{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
-.b-mute{background:#eef0f3;color:#475467;border:1px solid #c5cad3}
+.b-mute{background:var(--inset);color:var(--ink2);border:1px solid var(--ctl)}
 .head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px}
-.err{background:var(--badbg);color:var(--bad);border:1px solid #f1b5ae;border-radius:6px;padding:6px 10px;margin:8px 0;word-break:break-word;font-weight:500}
+.err{background:var(--badbg);color:var(--bad);border:1px solid var(--badline);border-radius:6px;padding:6px 10px;margin:8px 0;word-break:break-word;font-weight:500}
 .meta{font-size:12px;color:var(--mute)}
-.chip{display:inline-block;padding:0 7px;border-radius:9px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;color:var(--on-station);font-size:12px;font-weight:600;white-space:nowrap}
 .tblwrap{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:8px}
 table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px;width:100%}
-th,td{padding:3px 8px;text-align:left;white-space:nowrap;border-bottom:1px solid #eef0f3}
-th{position:sticky;top:0;background:#f1f3f6;color:#475467;font-weight:600}
+th,td{padding:3px 8px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line2)}
+th{position:sticky;top:0;background:var(--inset);color:var(--ink2);font-weight:600}
 td.n{text-align:right}
 .byst{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
 .byst .box{border:2px solid;border-radius:7px;padding:2px 10px;font-weight:600}
 #gwrap{width:100%;overflow-x:auto}
 svg text{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-svg .halo{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+svg .halo{paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
 svg .click{cursor:pointer}
-#detail{display:none;margin-top:8px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#fbfcfd;font-size:13px}
-#detail pre{white-space:pre-wrap;word-break:break-word;margin:4px 0;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f6;padding:6px;border-radius:4px}
+#detail{display:none;margin-top:8px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:var(--soft);font-size:13px}
+#detail pre{white-space:pre-wrap;word-break:break-word;margin:4px 0;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--inset);padding:6px;border-radius:4px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:4px 0 8px}
 .legend span.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
 .tree{font-size:13px}
 .tree ul{list-style:none;margin:0;padding-left:16px}
 .tree>ul{padding-left:0}
 .tree li{position:relative;padding:3px 0 3px 16px}
-.tree li::before{content:'';position:absolute;left:0;top:0;bottom:0;border-left:1px solid #aab2bf}
+.tree li::before{content:'';position:absolute;left:0;top:0;bottom:0;border-left:1px solid var(--faint)}
 .tree li:last-child::before{bottom:auto;height:16px}
-.tree li::after{content:'';position:absolute;left:0;top:16px;width:13px;border-top:1px solid #aab2bf}
+.tree li::after{content:'';position:absolute;left:0;top:16px;width:13px;border-top:1px solid var(--faint)}
 .tree>ul>li::before,.tree>ul>li::after{display:none}
 .tree>ul>li{padding-left:0}
-.pn{display:inline-block;max-width:100%;padding:2px 8px;border:1px solid #d5dae1;border-radius:5px;background:#f8f9fb;word-break:break-word}
-.pn .d{color:var(--mute);font-size:12px}.pn .r{color:#344054;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.pn.leaf{border-width:1px 1px 1px 7px;background:#fff;cursor:pointer}
-.pn.leaf .sql{font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#344054;margin-top:2px}
+.pn{display:inline-block;max-width:100%;padding:2px 8px;border:1px solid var(--line);border-radius:5px;background:var(--soft);word-break:break-word}
+.pn .d{color:var(--mute);font-size:12px}.pn .r{color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pn.leaf{border-width:1px 1px 1px 7px;background:var(--card);cursor:pointer}
+.pn.leaf .sql{font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink2);margin-top:2px}
 .pn.leaf .sql .full{display:none}.pn.leaf.open .sql .full{display:inline}.pn.leaf.open .sql .cut{display:none}
 .pn.compute{border-style:dashed}
-details summary{cursor:pointer;color:#1d4ed8}
-pre.sqlt{white-space:pre-wrap;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f6;padding:8px;border-radius:6px;margin:6px 0 0}
+details summary{cursor:pointer;color:var(--link)}
+pre.sqlt{white-space:pre-wrap;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--inset);padding:8px;border-radius:6px;margin:6px 0 0}
 #running{font-size:13px;color:var(--warn);font-weight:600}
-.rs{border:1px solid var(--line);border-left:7px solid;border-radius:6px;margin-top:8px;background:#fff;min-width:0}
+.rs{border:1px solid var(--line);border-left:7px solid;border-radius:6px;margin-top:8px;background:var(--card);min-width:0}
 .rs>summary{padding:6px 10px;cursor:pointer;color:var(--ink);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
-.rs>summary::before{content:'▸';color:#667085}.rs[open]>summary::before{content:'▾'}
+.rs>summary::before{content:'▸';color:var(--mute)}.rs[open]>summary::before{content:'▾'}
 .rs>summary::-webkit-details-marker{display:none}
 .rs .body{padding:2px 10px 10px;min-width:0}
 .rs .tblwrap{max-height:380px}
 .rs td{font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.rs th .ty{display:block;font-weight:400;font-size:11px;color:#98a2b3}
-.rs td .nul{color:#98a2b3;font-style:italic}.rs td .cut{color:#9a5b00}
+.rs th .ty{display:block;font-weight:400;font-size:11px;color:var(--mute)}
+.rs td .nul{color:var(--mute);font-style:italic}.rs td .cut{color:var(--warn)}
 .rs pre.sqlt{margin:4px 0}
-.b-warn{background:#fff6e5;color:var(--warn);border:1px solid #e3b35b}
+.b-warn{background:var(--warnbg);color:var(--warn);border:1px solid var(--warnline)}
 .rawbtn{font-size:13px;padding:3px 12px;margin-left:8px}
 .demo{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:13px}
 .demo .dtl{font-size:14px}
-.dg{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:#fbfcfd}
-.dg.off{color:#98a2b3;background:#f6f7f9}.dg.off code{color:#98a2b3}
-.dg>b{color:#1d2330}.dg.off>b{color:#98a2b3}
-button.db{font-size:12px;padding:2px 10px;background:#334155}
+.dg{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft)}
+.dg.off{color:var(--mute);background:var(--bg)}.dg.off code{color:var(--mute)}
+.dg>b{color:var(--ink)}.dg.off>b{color:var(--mute)}
+button.db{font-size:12px;padding:2px 10px;background:var(--btn2);color:var(--btn2-ink)}
 .dx{font-size:12px;color:var(--mute)}.dx.ok{color:var(--ok);font-weight:600}.dx.bad{color:var(--bad);font-weight:600}
 #d6runs{flex-basis:100%;font-size:12px}#d6runs table{width:auto;font-size:12px}#d6runs td{padding:1px 8px}
 #xpl{margin:6px 0}#xpl>summary{font-weight:600}
-pre.xpl{white-space:pre;overflow:auto;max-height:620px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f8f9fb;border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0 0}
+pre.xpl{white-space:pre;overflow:auto;max-height:620px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0 0}
 pre.xpl .xfs{font-weight:700}pre.xpl .xrs{font-weight:600}
-.morebtn{font-size:12px;padding:2px 10px;margin-left:8px;background:#475467}
+.morebtn{font-size:12px;padding:2px 10px;margin-left:8px;background:var(--btn2);color:var(--btn2-ink)}
 </style></head><body>
-<header><h1>Query · Q1–Q5 · retrieval graph</h1>
-<nav><a href="/">dashboard</a> · <a class="here" href="/query">query</a> · <a href="/figures">figures</a> · <a id="entrylink" href="#">entry UI</a></nav>
+<header><h1>Queries · Q1–Q5</h1>
 <span class="note">extra beyond the assignment: the browser view of <code>make query</code>; read-only, fixed queries only</span></header>
-<div class="wrap">
+<main class="wrap" id="main" tabindex="-1">
 
 <div class="card" id="c-demo"><div class="demo">
  <b class="dtl">Demo guide</b><span class="meta">each button sets the controls below and runs; the controls stay usable</span>
@@ -108,7 +102,7 @@ pre.xpl .xfs{font-weight:700}pre.xpl .xrs{font-weight:600}
  <div class="dg"><b>D6</b> <span id="d6delay" class="meta">delay: …</span> <span class="meta">switch it in a terminal: <code>make delay-on</code> / <code>make delay-off</code>, then rerun:</span>
   <button class="db" data-d="d6a">Q1 on north</button> <button class="db" data-d="d6b">Q2 on central</button> <button class="db" data-d="d6c">Q3 on central</button>
   <div id="d6runs"></div></div>
- <div class="dg off"><b>D7</b> inserts: <a id="d7link" href="#">entry UI</a> · <b>D8</b> stop/start south: <code>make stop STATION=south</code> / <code>make start STATION=south</code> in a terminal, tiles on the <a href="/">dashboard</a> · figures N1–N5: <a href="/figures">/figures</a></div>
+ <div class="dg off"><b>D7</b> inserts: <a id="d7link" href="/entry">Add records</a> · <b>D8</b> stop/start south: <code>make stop STATION=south</code> / <code>make start STATION=south</code> in a terminal, tiles on <a href="/">Monitoring</a> · figures N1–N5: <a href="/figures">/figures</a></div>
 </div></div>
 
 <div class="card"><div class="ctl">
@@ -138,18 +132,18 @@ pre.xpl .xfs{font-weight:700}pre.xpl .xrs{font-weight:600}
 
 <div class="card" id="c-raw" style="display:none"><h3>Raw rows received from each database</h3>
  <div class="meta" id="rawtop"></div><div id="raw"></div></div>
-</div>
+</main>
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
-const COL={north:'#2563eb',central:'#c2410c',south:'#047857',reference:'#7c3aed'};
-const TINT={north:'#eaf1fe',central:'#fdf0e8',south:'#e6f5ef',reference:'#f2ecfe'};
-const RED='#b42318',GREY='#98a2b3';
+const COL={north:'var(--north)',central:'var(--central)',south:'var(--south)',reference:'var(--reference)'};
+const TINT={north:'var(--north-bg)',central:'var(--central-bg)',south:'var(--south-bg)',reference:'var(--reference-bg)'};
+const RED='var(--bad)',GREY='var(--faint)';
 let META=null,LAST=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-US');
 function cut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ');return s.length>n?s.slice(0,Math.max(1,n-1))+'…':s;}
-function col(st){return COL[st]||'#475467';}
+function col(st){return COL[st]||'var(--ink2)';}
 function qvi(q){return q.question_vi||q.title;}   // Vietnamese wording from the server (query_app.QUESTION_VI)
 function stMachine(st){const s=META&&META.stations[st];return s?s.machine:'?';}
 
@@ -165,7 +159,7 @@ function showQ3(){const is3=$('#q').value==='3';$('#l-office').style.display=is3
  $('#qdesc').innerHTML='<div class="qvi">Q'+q.q+': “'+esc(qvi(q))+'”</div><div class="qen">'+esc(d)+'</div>';}
 async function init(){
  try{META=await (await fetch('/api/query/meta',{cache:'no-store'})).json();}catch(e){$('#qdesc').textContent='cannot load /api/query/meta: '+e;return;}
- $('#entrylink').href=META.apps.entry;$('#fs').textContent=META.fdw_fetch_size;
+ $('#fs').textContent=META.fdw_fetch_size;
  $('#q').innerHTML=META.queries.map(q=>'<option value="'+q.q+'" title="'+esc(q.title)+'">Q'+q.q+' · '+esc(qvi(q))+'</option>').join('');
  const r=META.q3_rule;
  $('#office').innerHTML='<option value="">rule'+(r?': '+r.office_id+' · '+esc(r.office_name):'')+'</option>'+META.offices.map(o=>'<option value="'+o[0]+'">'+o[0]+' · '+esc(o[1])+'</option>').join('');
@@ -229,7 +223,7 @@ function byStation(j){
  return '<div class="byst"><b>rows read per station</b> ('+(j.plan_kind&&j.plan_kind.includes('ANALYZE')?'from EXPLAIN ANALYZE':'planner estimate; tick ANALYZE for actual rows')+'; the result rows are aggregates over them):'+parts.join('')+'</div>';}
 
 // ------------------------------------------------------------------ retrieval graph (SVG)
-function T(x,y,txt,o){o=o||{};return '<text x="'+x+'" y="'+y+'" font-size="'+(o.fs||12)+'"'+(o.anchor?' text-anchor="'+o.anchor+'"':'')+(o.w?' font-weight="'+o.w+'"':'')+' fill="'+(o.fill||'#1d2330')+'"'+(o.halo?' class="halo"':'')+'>'+esc(txt)+'</text>';}
+function T(x,y,txt,o){o=o||{};return '<text x="'+x+'" y="'+y+'" font-size="'+(o.fs||12)+'"'+(o.anchor?' text-anchor="'+o.anchor+'"':'')+(o.w?' font-weight="'+o.w+'"':'')+' fill="'+(o.fill||'var(--ink)')+'"'+(o.halo?' class="halo"':'')+'>'+esc(txt)+'</text>';}
 function chars(px,fs){return Math.floor(px/((fs||12)*0.56));}
 function scanLine(n){const sc=n.scans;if(!sc.length)return '';
  const fo=sc.filter(x=>x.kind==='foreign'),lo=sc.filter(x=>x.kind==='local');const parts=[];
@@ -249,24 +243,24 @@ function drawGraph(j){
  const busX=cX+cW+18,lblX=busX+40,lblW=sX-14-lblX;
  let y=44,out='',edges='',labels='';
  const pos={};
- out+=T(cX,22,'client → station that runs the query',{w:600,fill:'#667085'})+T(lblX,22,'how each database is read',{w:600,fill:'#667085'})+T(mX,22,'databases, grouped by machine (deploy.toml)',{w:600,fill:'#667085'});
+ out+=T(cX,22,'client → station that runs the query',{w:600,fill:'var(--mute)'})+T(lblX,22,'how each database is read',{w:600,fill:'var(--mute)'})+T(mX,22,'databases, grouped by machine (deploy.toml)',{w:600,fill:'var(--mute)'});
  for(const m of j.machines){const top=y;let yy=top+HD;
   for(const s of m.stations){pos[s]={y:yy,cy:yy+NH/2};yy+=NH+GAP;}
-  out+='<rect x="'+mX+'" y="'+top+'" width="'+(W-mX-6)+'" height="'+(yy-top+2)+'" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>';
-  out+=T(mX+12,top+20,cut('machine '+m.machine+' · '+m.host+(m.apps?'   (the query page app runs here)':'')+(m.machine===onM?'':'   — other machine (LAN)'),chars(W-mX-30,13)),{w:600,fs:13,fill:'#334155'});
+  out+='<rect x="'+mX+'" y="'+top+'" width="'+(W-mX-6)+'" height="'+(yy-top+2)+'" rx="10" fill="var(--soft)" stroke="var(--faint)" stroke-width="1.5"/>';
+  out+=T(mX+12,top+20,cut('machine '+m.machine+' · '+m.host+(m.apps?'   (the query page app runs here)':'')+(m.machine===onM?'':'   — other machine (LAN)'),chars(W-mX-30,13)),{w:600,fs:13,fill:'var(--ink2)'});
   y=yy+14;}
  const cliY=44,cliH=78,runY=cliY+cliH+46,runH=112,runCY=runY+runH/2;
  const H=Math.max(y+6,runY+runH+20);
  // station nodes
  for(const s of Object.keys(pos)){const n=st[s];const top=pos[s].y;
   const isRef=s==='reference',down=!n.up,act=n.touched;
-  const stroke=down?RED:(act||(s===on)?col(s):GREY),fill=down?'#fdecea':(act?TINT[s]:'#f2f4f7'),op=(act||down||s===on||isRef)?1:0.55;
+  const stroke=down?RED:(act||(s===on)?col(s):GREY),fill=down?'var(--badbg)':(act?TINT[s]:'var(--inset)'),op=(act||down||s===on||isRef)?1:0.55;
   out+='<g class="click" data-st="'+s+'" opacity="'+op+'"><title>'+esc(s+' · machine '+n.machine+' · '+n.address+(n.error?'\n'+n.error:'')+(n.scans.length?'\n'+n.scans.map(x=>x.type+' '+x.relation+(x.remote_sql?'\n  Remote SQL: '+x.remote_sql:'')).join('\n'):''))+'</title>';
   out+='<rect x="'+sX+'" y="'+top+'" width="'+sW+'" height="'+NH+'" rx="8" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(act||down?2.5:1.5)+'"'+(isRef?' stroke-dasharray="6 4"':'')+'/>';
   out+='<rect x="'+sX+'" y="'+top+'" width="8" height="'+NH+'" rx="3" fill="'+(down?RED:col(s))+'"/>';
   const tx=sX+18,tw=sW-28,nw=s.length*9.6+12;
   const status=down?'DOWN':(act?(s===on&&n.access==='local'?'read locally':'read by this plan'):(isRef?'comparison only':'not read by this plan'));
-  out+=T(tx,top+19,s,{w:700,fs:15,fill:down?RED:(act?col(s):'#475467')})+T(tx+nw,top+19,cut('machine '+n.machine+' · '+n.address+' · '+status+(n.ping_ms!=null&&n.up?' · ping '+n.ping_ms+' ms':''),chars(tw-nw)),{fill:down?RED:'#475467',w:down?700:400});
+  out+=T(tx,top+19,s,{w:700,fs:15,fill:down?RED:(act?col(s):'var(--ink2)')})+T(tx+nw,top+19,cut('machine '+n.machine+' · '+n.address+' · '+status+(n.ping_ms!=null&&n.up?' · ping '+n.ping_ms+' ms':''),chars(tw-nw)),{fill:down?RED:'var(--ink2)',w:down?700:400});
   let l2='',l3='',l4='';
   if(down){l2='unreachable: '+(n.error||'');l3=act?'the plan needs it, so the query cannot answer':'';}
   else if(isRef){l2='centralized copy of all data, for the IDENTICAL / DIFFERENT check';l3='not part of the distributed plan';}
@@ -275,26 +269,26 @@ function drawGraph(j){
    l4=whereLine(n);}
   else l2='no scan of '+s+' in this plan';
   if(n.error&&!down)l4='error: '+n.error;
-  if(l2)out+=T(tx,top+39,cut(l2,chars(tw)),{fill:down?RED:'#1d2330'});
-  if(l3)out+=T(tx,top+58,cut(l3,chars(tw)),{fill:'#344054'});
-  if(l4)out+=T(tx,top+77,cut(l4,chars(tw,11.5)),{fs:11.5,fill:'#475467'});
+  if(l2)out+=T(tx,top+39,cut(l2,chars(tw)),{fill:down?RED:'var(--ink)'});
+  if(l3)out+=T(tx,top+58,cut(l3,chars(tw)),{fill:'var(--ink2)'});
+  if(l4)out+=T(tx,top+77,cut(l4,chars(tw,11.5)),{fs:11.5,fill:'var(--ink2)'});
   out+='</g>';}
  // client node and the node of the station that runs the query
- out+='<rect x="'+cX+'" y="'+cliY+'" width="'+cW+'" height="'+cliH+'" rx="8" fill="#fff" stroke="#475467" stroke-width="1.5"/>';
- out+=T(cX+10,cliY+20,'query page app',{w:700,fs:14})+T(cX+10,cliY+38,'dash container · machine '+j.apps.machine)+T(cX+10,cliY+55,j.apps.host+':'+(new URL(j.apps.dash)).port,{fill:'#475467'})+T(cX+10,cliY+71,'your browser talks to it (HTTP)',{fill:'#475467'});
+ out+='<rect x="'+cX+'" y="'+cliY+'" width="'+cW+'" height="'+cliH+'" rx="8" fill="var(--card)" stroke="var(--ink2)" stroke-width="1.5"/>';
+ out+=T(cX+10,cliY+20,'query page app',{w:700,fs:14})+T(cX+10,cliY+38,'dash container · machine '+j.apps.machine)+T(cX+10,cliY+55,j.apps.host+':'+(new URL(j.apps.dash)).port,{fill:'var(--ink2)'})+T(cX+10,cliY+71,'your browser talks to it (HTTP)',{fill:'var(--ink2)'});
  const rn=st[on],rdown=!rn.up,cLan=j.apps.machine!==rn.machine,ax=cX+40;
- edges+='<path d="M'+ax+','+(cliY+cliH)+' V'+(runY-2)+'" stroke="'+(rdown?RED:'#475467')+'" stroke-width="2" fill="none" marker-end="url(#ar)"'+(cLan?' stroke-dasharray="7 4"':'')+'/>';
- labels+=T(ax+10,cliY+cliH+19,'SQL ↓'+(cLan?'  (LAN hop '+j.apps.machine+' → '+rn.machine+', not delayed)':'  (same machine)'),{fs:11,fill:'#475467'})+T(ax+10,cliY+cliH+35,'↑ '+(j.ok?fmt(j.row_count)+' rows'+(j.ms!=null?' in '+j.ms.toFixed(1)+' ms':''):'error, no rows'),{fs:11,fill:j.ok?'#475467':RED,w:j.ok?400:700});
- out+='<g class="click" data-st="'+on+'"><rect x="'+cX+'" y="'+runY+'" width="'+cW+'" height="'+runH+'" rx="9" fill="'+(rdown?'#fdecea':TINT[on])+'" stroke="'+(rdown?RED:col(on))+'" stroke-width="3"/>';
+ edges+='<path d="M'+ax+','+(cliY+cliH)+' V'+(runY-2)+'" stroke="'+(rdown?RED:'var(--ink2)')+'" stroke-width="2" fill="none" marker-end="url(#ar)"'+(cLan?' stroke-dasharray="7 4"':'')+'/>';
+ labels+=T(ax+10,cliY+cliH+19,'SQL ↓'+(cLan?'  (LAN hop '+j.apps.machine+' → '+rn.machine+', not delayed)':'  (same machine)'),{fs:11,fill:'var(--ink2)'})+T(ax+10,cliY+cliH+35,'↑ '+(j.ok?fmt(j.row_count)+' rows'+(j.ms!=null?' in '+j.ms.toFixed(1)+' ms':''):'error, no rows'),{fs:11,fill:j.ok?'var(--ink2)':RED,w:j.ok?400:700});
+ out+='<g class="click" data-st="'+on+'"><rect x="'+cX+'" y="'+runY+'" width="'+cW+'" height="'+runH+'" rx="9" fill="'+(rdown?'var(--badbg)':TINT[on])+'" stroke="'+(rdown?RED:col(on))+'" stroke-width="3"/>';
  out+=T(cX+12,runY+22,'runs on '+on+(rdown?' — DOWN':''),{w:700,fs:16,fill:rdown?RED:col(on)})+T(cX+12,runY+41,'machine '+rn.machine+' · '+rn.address)+
-  T(cX+12,runY+60,on==='central'?'coordinator: all_<table> views':'its own local tables only',{fill:'#344054'})+T(cX+12,runY+78,on==='central'?'= UNION ALL over postgres_fdw':'(no postgres_fdw, no other station)',{fill:'#344054'})+
-  T(cX+12,runY+99,'Foreign Scan nodes: '+(j.summary?j.summary.foreign_scan_count:'?'),{fill:'#344054',w:700})+'</g>';
+  T(cX+12,runY+60,on==='central'?'coordinator: all_<table> views':'its own local tables only',{fill:'var(--ink2)'})+T(cX+12,runY+78,on==='central'?'= UNION ALL over postgres_fdw':'(no postgres_fdw, no other station)',{fill:'var(--ink2)'})+
+  T(cX+12,runY+99,'Foreign Scan nodes: '+(j.summary?j.summary.foreign_scan_count:'?'),{fill:'var(--ink2)',w:700})+'</g>';
  // edges: run node -> bus -> station
  const x0=cX+cW;let k=0;
  for(const s of Object.keys(pos)){const n=st[s];if(s==='reference')continue;const ys=pos[s].cy+10;const bx=busX+k*7;k++;
   const path='M'+x0+','+(runCY-14+k*7)+' H'+bx+' V'+ys+' H'+(sX-4);
   if(!n.touched&&n.up){
-   edges+='<path d="'+path+'" stroke="#d0d5dd" stroke-width="1.2" stroke-dasharray="3 5" fill="none"/>';
+   edges+='<path d="'+path+'" stroke="var(--line)" stroke-width="1.2" stroke-dasharray="3 5" fill="none"/>';
    labels+=T(lblX,ys-6,'not read by this plan',{fs:11,fill:GREY});continue;}
   const down=!n.up;const lan=n.lan_hop;const c=down?RED:col(s);
   if(!n.touched){// down but not needed by the plan
@@ -304,14 +298,14 @@ function drawGraph(j){
   edges+='<g class="click" data-st="'+s+'"><path d="'+path+'" stroke="'+c+'" stroke-width="'+wid.toFixed(1)+'" fill="none" stroke-linejoin="round"'+(down?' stroke-dasharray="8 5"':(lan?' stroke-dasharray="16 5"':''))+'/></g>';
   const L=[];
   if(down)L.push(['✖ unreachable — the query fails',RED,700]);
-  else if(n.access==='local')L.push(['local scan: same database, no network','#1d2330',700]);
+  else if(n.access==='local')L.push(['local scan: same database, no network','var(--ink)',700]);
   else L.push([(n.access==='mixed'?'local + ':'')+'Foreign Scan · '+(lan?'LAN hop '+rn.machine+' → '+n.machine:'same machine '+n.machine+', no LAN'),c,700]);
   if(!down&&n.access!=='local'){
-   if(lan){const ds=j.delay.state;L.push([ds==='on'&&n.delayed?'delay ON: +'+j.delay.delay_ms+' ms per round trip':(on!=='central'?'delay: not on this path':'delay: '+ds),ds==='on'&&n.delayed?RED:'#475467',ds==='on'&&n.delayed?700:400]);}
-   if(n.round_trips!=null)L.push(['≈ '+n.round_trips+' round trips ('+(n.round_trips_basis.includes('ANALYZE')?'from ANALYZE rows':'planner estimate')+')'+(n.delayed?' ≈ +'+(n.round_trips*j.delay.delay_ms/1000).toFixed(2)+' s':''),n.delayed?RED:'#344054',n.delayed?600:400]);}
-  else if(!down&&n.rows_read!=null)L.push([fmt(n.rows_read)+' rows read','#344054',400]);
+   if(lan){const ds=j.delay.state;L.push([ds==='on'&&n.delayed?'delay ON: +'+j.delay.delay_ms+' ms per round trip':(on!=='central'?'delay: not on this path':'delay: '+ds),ds==='on'&&n.delayed?RED:'var(--ink2)',ds==='on'&&n.delayed?700:400]);}
+   if(n.round_trips!=null)L.push(['≈ '+n.round_trips+' round trips ('+(n.round_trips_basis.includes('ANALYZE')?'from ANALYZE rows':'planner estimate')+')'+(n.delayed?' ≈ +'+(n.round_trips*j.delay.delay_ms/1000).toFixed(2)+' s':''),n.delayed?RED:'var(--ink2)',n.delayed?600:400]);}
+  else if(!down&&n.rows_read!=null)L.push([fmt(n.rows_read)+' rows read','var(--ink2)',400]);
   L.forEach((l,i)=>{labels+='<g class="click" data-st="'+s+'">'+T(lblX,ys-7-(L.length-1-i)*14,cut(l[0],chars(lblW,11)),{fs:11,fill:l[1],w:l[2],halo:1})+'</g>';});}
- const defs='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475467"/></marker></defs>';
+ const defs='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink2)"/></marker></defs>';
  svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('width',W);svg.setAttribute('height',H);
  svg.innerHTML=defs+out+edges+labels;
  svg.querySelectorAll('.click').forEach(g=>g.addEventListener('click',()=>detail(g.dataset.st)));
@@ -331,7 +325,7 @@ function detail(s){const j=LAST;if(!j)return;const n=j.stations[s];let h='<b sty
 function drawTree(j){
  const st=j.stations;
  $('#legend').innerHTML='<b>leaf colour = database it reads:</b>'+Object.keys(st).filter(s=>s!=='reference').map(s=>'<span><span class="sw" style="background:'+(st[s].up?col(s):RED)+'"></span>'+esc(s)+' → machine '+esc(st[s].machine)+' ('+esc(st[s].address)+')'+(st[s].up?'':' DOWN')+'</span>').join('')+
-  '<span><span class="sw" style="background:#fff;border:1px dashed #667085"></span>computed on '+esc(j.on)+' (no table)</span>';
+  '<span><span class="sw" style="background:var(--card);border:1px dashed var(--mute)"></span>computed on '+esc(j.on)+' (no table)</span>';
  if(!j.plan){$('#ptop').innerHTML='<span class="err">no plan: '+esc(j.plan_error||'')+'</span>';$('#tree').innerHTML='';return;}
  const s=j.summary;
  $('#ptop').innerHTML=esc(j.plan_kind)+' on '+esc(j.on)+' · <b>Foreign Scan nodes: '+s.foreign_scan_count+'</b> · local scans: '+s.local_scans.length+' · stations touched: '+esc(s.stations_touched.join(', ')||'—')+
@@ -341,7 +335,7 @@ function drawTree(j){
 function rowsTxt(n){if(n.rows!=null)return 'rows '+fmt(n.rows)+(n.loops>1?' ('+n.loops+' loops)':'')+(n.rows_fetched!=null&&n.rows_fetched!==n.rows?', fetched '+fmt(n.rows_fetched):'');return 'est. rows '+fmt(n.plan_rows);}
 function node(n,j){let h;
  if(n.kind==='foreign'||n.kind==='local'){const s=n.station,dn=j.stations[s]&&!j.stations[s].up,c=dn?RED:col(s);
-  h='<div class="pn leaf" style="border-color:'+c+';background:'+(dn?'#fdecea':(TINT[s]||'#fff'))+'"><span class="chip" style="background:'+c+'">'+esc(s)+' · '+esc(stMachine(s))+(dn?' · DOWN':'')+'</span> <b>'+esc(n.type)+'</b> '+
+  h='<div class="pn leaf" style="border-color:'+c+';background:'+(dn?'var(--badbg)':(TINT[s]||'var(--card)'))+'"><span class="chip" style="background:'+c+'">'+esc(s)+' · '+esc(stMachine(s))+(dn?' · DOWN':'')+'</span> <b>'+esc(n.type)+'</b> '+
    esc(n.kind==='foreign'?n.schema?n.schema+'.'+n.relation:n.relation:n.relation)+(n.index?' <span class="d">using '+esc(n.index)+'</span>':'')+' <span class="r">'+rowsTxt(n)+'</span>'+
    (n.kind==='local'?' <span class="d">local table of '+esc(s)+'</span>':'')+(n.detail.length?' <span class="d">'+esc(n.detail.join(' · '))+'</span>':'');
   if(n.kind==='foreign')h+='<div class="d">'+(n.pushed_down_where?'WHERE pushed down to '+esc(s)+': <code>'+esc(n.pushed_down_where)+'</code>':'no WHERE pushed down: the whole table is fetched')+(n.filter_on_coordinator?' · filter on the coordinator: <code>'+esc(n.filter_on_coordinator)+'</code>':'')+'</div>';
@@ -432,12 +426,12 @@ async function loadExplain(j){XPL=j;const an=!!(j.plan_kind&&j.plan_kind.include
  if(!x.ok){$('#xplb').innerHTML='<div class="err">'+esc(x.error||'error')+'</div>';return;}
  const tr=treeRemoteSql(j),same=tr.length===x.remote_sql.length&&tr.every((v,i)=>v===x.remote_sql[i]);
  $('#xplb').innerHTML='<div class="meta">'+esc(x.kind)+' on '+esc(x.on)+', '+x.ms+' ms · Foreign Scan lines: <b>'+x.foreign_scan_lines+'</b> · '+
-  (same?'<span style="color:#127a3e;font-weight:600">same plan as the tree: '+tr.length+' Foreign Scans, the same Remote SQL in the same order ✓</span>':'<span style="color:#b42318;font-weight:600">differs from the tree ('+tr.length+' vs '+x.remote_sql.length+' Remote SQL lines): press Run again</span>')+
+  (same?'<span style="color:var(--ok);font-weight:600">same plan as the tree: '+tr.length+' Foreign Scans, the same Remote SQL in the same order ✓</span>':'<span style="color:var(--bad);font-weight:600">differs from the tree ('+tr.length+' vs '+x.remote_sql.length+' Remote SQL lines): press Run again</span>')+
   ' · highlighted: Foreign Scan lines and their Remote SQL, coloured by station</div><pre class="xpl">'+hlPlan(x.text)+'</pre>';}
 function hlPlan(txt){let cur=null;return txt.split('\n').map(l=>{
  if(/Foreign Scan/.test(l)){const m=l.match(/Foreign Scan on (north|central|south)\./);cur=m?m[1]:'';
-  return '<span class="xfs" style="background:'+(TINT[cur]||'#eef0f3')+';color:'+(COL[cur]||'#1d2330')+'">'+esc(l)+'</span>';}
- if(/^\s*Remote SQL:/.test(l))return '<span class="xrs" style="background:'+(TINT[cur]||'#eef0f3')+';color:'+(COL[cur]||'#1d2330')+'">'+esc(l)+'</span>';
+  return '<span class="xfs" style="background:'+(TINT[cur]||'var(--inset)')+';color:'+(COL[cur]||'var(--ink)')+'">'+esc(l)+'</span>';}
+ if(/^\s*Remote SQL:/.test(l))return '<span class="xrs" style="background:'+(TINT[cur]||'var(--inset)')+';color:'+(COL[cur]||'var(--ink)')+'">'+esc(l)+'</span>';
  return esc(l);}).join('\n');}
 
 // ------------------------------------------------------------------ demo guide (D3-D6)
@@ -458,18 +452,18 @@ const f1=n=>n==null?'—':Number(n).toFixed(1);
 function vsSaved(ms,saved){const d=ms-saved,u=(META&&META.delay_ms)||30;
  return Math.abs(d)<u?'≈ unchanged ('+(d>=0?'+':'')+f1(d)+' ms, within one '+u+' ms round trip)':(d>=0?'+':'')+f1(d)+' ms (×'+(ms/saved).toFixed(1)+')';}
 function d6row(j){const k='Q'+j.q+'@'+j.on,s=SAVED&&SAVED[k];
- D6.unshift({k,ms:j.ms,delay:j.delay?j.delay.state:'?',t:new Date().toLocaleTimeString(),s,ok:j.ok,err:j.error});D6=D6.slice(0,8);
+ D6.unshift({k,ms:j.ms,delay:j.delay?j.delay.state:'?',t:RIDB.time(),s,ok:j.ok,err:j.error});D6=D6.slice(0,8);
  // "time now" is one run on a new connection, which also opens the postgres_fdw connections, so it
  // is compared with the saved FIRST run of make bench (also on a new connection): cold with cold.
  const c0=r=>r.s&&r.s.runs_off_ms?r.s.runs_off_ms[0]:null,c1=r=>r.s&&r.s.runs_on_ms?r.s.runs_on_ms[0]:null;
- $('#d6runs').innerHTML='<table><tr><th>run</th><th>query @ station</th><th class="n">time now (first run)</th><th>delay now</th><th class="n">saved first run, delay off</th><th class="n">saved first run, delay on</th><th class="n">saved median off / on</th><th>vs saved first run, delay off</th></tr>'+
+ $('#d6runs').innerHTML='<table><tr><th>run at ('+esc(RIDB.tz)+')</th><th>query @ station</th><th class="n">time now (first run)</th><th>delay now</th><th class="n">saved first run, delay off</th><th class="n">saved first run, delay on</th><th class="n">saved median off / on</th><th>vs saved first run, delay off</th></tr>'+
   D6.map(r=>'<tr><td>'+esc(r.t)+'</td><td><b>'+esc(r.k)+'</b></td><td class="n"><b>'+(r.ok?f1(r.ms)+' ms':'error')+'</b></td><td>'+esc(String(r.delay).toUpperCase())+'</td><td class="n">'+(c0(r)!=null?f1(c0(r))+' ms':'—')+'</td><td class="n">'+(c1(r)!=null?f1(c1(r))+' ms':'—')+'</td><td class="n meta">'+(r.s?f1(r.s.median_off_ms)+' / '+f1(r.s.median_on_ms)+' ms':'—')+'</td><td>'+
    (r.ok&&c0(r)!=null?vsSaved(r.ms,c0(r)):'')+'</td></tr>').join('')+
   '</table><span class="meta">time now = one run on a new connection, so it includes opening the postgres_fdw connections; it is compared with the saved first run of make bench, which was also on a new connection. Saved medians = runs 2–5 ('+esc(SAVED&&SAVED._label||'results/results.csv')+'). For medians now, use "measure now" on <a href="/figures#N3">/figures</a>.</span>';}
 async function showDelay(d){if(!d){try{d=await (await fetch('/api/query/delay',{cache:'no-store'})).json();}catch(e){$('#d6delay').textContent='delay: unknown';return;}}
  $('#d6delay').innerHTML='<span class="badge '+(d.state==='on'?'b-bad':'b-mute')+'">delay '+d.delay_ms+' ms: '+esc(String(d.state).toUpperCase())+'</span>';}
 async function initDemo(){
- $('#d7link').href=META.apps.entry;
+ $('#d7link').href='/entry';
  document.querySelectorAll('button.db[data-d]').forEach(b=>b.onclick=async()=>{const d=DEMO[b.dataset.d];
   $('#q').value=d.q;setOnOptions(d.q);$('#on').value=d.on;$('#analyze').checked=!!d.an;$('#office').value='';$('#month').value='';showQ3();
   const e=$('#x-'+b.dataset.d);if(e){e.className='dx';e.textContent='running…';}

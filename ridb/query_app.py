@@ -41,7 +41,7 @@ import time
 import psycopg
 from flask import Blueprint, Response, jsonify, request
 
-from ridb import config, data, db, queries
+from ridb import config, data, db, queries, shell
 from ridb.queries import QueryError
 
 bp = Blueprint("query_page", __name__)
@@ -900,7 +900,7 @@ def api_meta():
 @bp.get("/query")
 def page():
     with open(PAGE_FILE, encoding="utf-8") as f:
-        return Response(f.read(), mimetype="text/html")
+        return Response(shell.wrap(f.read(), "query"), mimetype="text/html")
 
 
 # ---------------------------------------------------------------- Figures N1-N5 view (guarded)
