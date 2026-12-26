@@ -19,7 +19,8 @@ coordinator, verifies everything and starts both UIs.
 
 The design and its reasons are in [docs/DESIGN_AND_PLAN.md](docs/DESIGN_AND_PLAN.md)
 ([Tiếng Việt](docs/DESIGN_AND_PLAN.vi.md)). The demo steps are in
-[docs/RUNBOOK.md](docs/RUNBOOK.md), and the measured figures N1–N5 are explained in
+[docs/RUNBOOK.md](docs/RUNBOOK.md), how one database becomes three stations and how they reach
+each other is in [docs/DECENTRALIZATION.md](docs/DECENTRALIZATION.md), and the measured figures N1–N5 are explained in
 [docs/RESULTS_NOTES.md](docs/RESULTS_NOTES.md).
 
 **Status.** Phases 0–4 of the plan are done and were verified on two real machines (k = 2) by an

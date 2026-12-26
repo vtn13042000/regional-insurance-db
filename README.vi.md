@@ -19,7 +19,8 @@ cả hai UI.
 
 Thiết kế và lý do nằm trong [docs/DESIGN_AND_PLAN.vi.md](docs/DESIGN_AND_PLAN.vi.md)
 ([English](docs/DESIGN_AND_PLAN.md)). Các bước demo nằm trong [docs/RUNBOOK.md](docs/RUNBOOK.md),
-và các số liệu N1–N5 đã đo được giải thích trong [docs/RESULTS_NOTES.md](docs/RESULTS_NOTES.md).
+cách một database trở thành ba station và cách các station reach lẫn nhau nằm trong
+[docs/DECENTRALIZATION.md](docs/DECENTRALIZATION.md) (English), và các số liệu N1–N5 đã đo được giải thích trong [docs/RESULTS_NOTES.md](docs/RESULTS_NOTES.md).
 
 **Trạng thái.** Phase 0–4 của plan đã xong và đã được verify trên hai machine thật (k = 2), mỗi
 phase đều được một lượt check độc lập. Từ volume trống, `make all` build hệ thống trong

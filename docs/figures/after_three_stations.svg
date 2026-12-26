@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040"><rect width="100%" height="100%" fill="white"/><defs><marker id="mg" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto"><path d="M0,0 L11,4.5 L0,9 z" fill="#5b616b"/></marker><marker id="mc" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto"><path d="M0,0 L11,4.5 L0,9 z" fill="#c2410c"/></marker></defs>
+<text x="40" y="48" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="28" font-weight="bold" fill="#16181d" text-anchor="start" >After — three stations, and how they reach each other</text>
+<text x="40" y="78" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="15" font-weight="normal" fill="#5b616b" text-anchor="start" >Each station is a separate PostgreSQL server with its own address. Data is never copied between stations: it is read over a link, at the moment of the query.</text>
+<rect x="40" y="104" width="1520" height="74" rx="12" fill="#f2f4f7" stroke="#aab0ba" stroke-width="1.5" />
+<text x="60" y="134" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="16" font-weight="bold" fill="#16181d" text-anchor="start" >Applications</text>
+<text x="60" y="158" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >(on the coordinator's machine)</text>
+<rect x="330" y="116" width="370" height="50" rx="8" fill="white" stroke="#c3c8d0" stroke-width="1.5" />
+<text x="344" y="137" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#16181d" text-anchor="start" >entry UI</text>
+<text x="344" y="156" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >writes a new row to its owner station</text>
+<rect x="760" y="116" width="370" height="50" rx="8" fill="white" stroke="#c3c8d0" stroke-width="1.5" />
+<text x="774" y="137" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#16181d" text-anchor="start" >dashboard</text>
+<text x="774" y="156" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >polls every station, twice a second</text>
+<rect x="1170" y="116" width="370" height="50" rx="8" fill="white" stroke="#c3c8d0" stroke-width="1.5" />
+<text x="1184" y="137" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#16181d" text-anchor="start" >make query / query page</text>
+<text x="1184" y="156" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >asks the coordinator company-wide questions</text>
+<rect x="40" y="300" width="400" height="250" rx="14" fill="white" stroke="#2563eb" stroke-width="2.5" />
+<rect x="40" y="300" width="400" height="58" rx="14" fill="#2563eb" stroke="none" stroke-width="1.5" />
+<rect x="40" y="334" width="400" height="24" rx="0" fill="#2563eb" stroke="none" stroke-width="1.5" />
+<text x="58" y="329" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="21" font-weight="bold" fill="white" text-anchor="start" >station  north</text>
+<text x="58" y="349" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="white" text-anchor="start" >regional station</text>
+<text x="58" y="382" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >server</text>
+<text x="126" y="382" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >PostgreSQL 18 · database insurance</text>
+<text x="58" y="407" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >address</text>
+<text x="126" y="407" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#16181d" text-anchor="start" >&lt;north host&gt;:5434  (TCP, on the LAN)</text>
+<text x="58" y="432" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >keeps</text>
+<text x="126" y="432" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >rows where home_region = 'north'</text>
+<text x="58" y="457" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >holds</text>
+<text x="126" y="457" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >8 split tables · 118,834 rows (39.7%)</text>
+<text x="58" y="482" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" ></text>
+<text x="126" y="482" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >plan, office: full copy (25 · 30 rows)</text>
+<rect x="1160" y="300" width="400" height="250" rx="14" fill="white" stroke="#047857" stroke-width="2.5" />
+<rect x="1160" y="300" width="400" height="58" rx="14" fill="#047857" stroke="none" stroke-width="1.5" />
+<rect x="1160" y="334" width="400" height="24" rx="0" fill="#047857" stroke="none" stroke-width="1.5" />
+<text x="1178" y="329" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="21" font-weight="bold" fill="white" text-anchor="start" >station  south</text>
+<text x="1178" y="349" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="white" text-anchor="start" >regional station</text>
+<text x="1178" y="382" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >server</text>
+<text x="1246" y="382" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >PostgreSQL 18 · database insurance</text>
+<text x="1178" y="407" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >address</text>
+<text x="1246" y="407" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#16181d" text-anchor="start" >&lt;south host&gt;:5435  (TCP, on the LAN)</text>
+<text x="1178" y="432" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >keeps</text>
+<text x="1246" y="432" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >rows where home_region = 'south'</text>
+<text x="1178" y="457" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >holds</text>
+<text x="1246" y="457" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >8 split tables · 129,462 rows (43.2%)</text>
+<text x="1178" y="482" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" ></text>
+<text x="1246" y="482" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >plan, office: full copy (25 · 30 rows)</text>
+<rect x="600" y="300" width="400" height="430" rx="14" fill="white" stroke="#c2410c" stroke-width="2.5" />
+<rect x="600" y="300" width="400" height="58" rx="14" fill="#c2410c" stroke="none" stroke-width="1.5" />
+<rect x="600" y="334" width="400" height="24" rx="0" fill="#c2410c" stroke="none" stroke-width="1.5" />
+<text x="618" y="329" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="21" font-weight="bold" fill="white" text-anchor="start" >station  central</text>
+<text x="618" y="349" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="white" text-anchor="start" >regional station  +  coordinator</text>
+<text x="618" y="382" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >server</text>
+<text x="686" y="382" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >PostgreSQL 18 · database insurance</text>
+<text x="618" y="407" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >address</text>
+<text x="686" y="407" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#16181d" text-anchor="start" >&lt;central host&gt;:5433  (TCP, on the LAN)</text>
+<text x="618" y="432" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >keeps</text>
+<text x="686" y="432" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >rows where home_region = 'central'</text>
+<text x="618" y="457" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >holds</text>
+<text x="686" y="457" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >8 split tables · 51,305 rows (17.1%)</text>
+<text x="618" y="482" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" ></text>
+<text x="686" y="482" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13.5" font-weight="normal" fill="#16181d" text-anchor="start" >plan, office: full copy (25 · 30 rows)</text>
+<rect x="614" y="509" width="372" height="176" rx="8" fill="#fbece4" stroke="#c2410c" stroke-width="1.5" />
+<text x="628" y="533" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14" font-weight="bold" fill="#c2410c" text-anchor="start" >What makes it the coordinator</text>
+<text x="628" y="559" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16181d" text-anchor="start" >foreign server  north</text>
+<text x="776" y="559" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >→ its address, port, database</text>
+<text x="628" y="584" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16181d" text-anchor="start" >foreign server  south</text>
+<text x="776" y="584" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >→ its address, port, database</text>
+<text x="628" y="609" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16181d" text-anchor="start" >user mapping</text>
+<text x="776" y="609" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >the login (user + password) for each</text>
+<text x="628" y="634" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16181d" text-anchor="start" >foreign tables</text>
+<text x="776" y="634" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >north.*, south.*  (8 + 8 tables)</text>
+<text x="628" y="659" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="bold" fill="#16181d" text-anchor="start" >views  all_&lt;table&gt;</text>
+<text x="776" y="659" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >= north.t ∪ local t ∪ south.t</text>
+<line x1="240.0" y1="178" x2="240.0" y2="294" stroke="#5b616b" stroke-width="2.2" marker-end="url(#mg)"/>
+<line x1="800.0" y1="178" x2="800.0" y2="294" stroke="#5b616b" stroke-width="2.2" marker-end="url(#mg)"/>
+<line x1="1360.0" y1="178" x2="1360.0" y2="294" stroke="#5b616b" stroke-width="2.2" marker-end="url(#mg)"/>
+<rect x="252.0" y="210" width="196" height="58" rx="8" fill="white" stroke="#c3c8d0" stroke-width="1.2" />
+<text x="264.0" y="232" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#16181d" text-anchor="start" >entry UI: write here</text>
+<text x="264.0" y="252" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >dashboard: count rows</text>
+<rect x="1372.0" y="210" width="196" height="58" rx="8" fill="white" stroke="#c3c8d0" stroke-width="1.2" />
+<text x="1384.0" y="232" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#16181d" text-anchor="start" >entry UI: write here</text>
+<text x="1384.0" y="252" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >dashboard: count rows</text>
+<rect x="812.0" y="200" width="204" height="78" rx="8" fill="white" stroke="#c3c8d0" stroke-width="1.2" />
+<text x="824.0" y="222" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#16181d" text-anchor="start" >entry UI: write here</text>
+<text x="824.0" y="242" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="normal" fill="#5b616b" text-anchor="start" >dashboard: count rows</text>
+<text x="824.0" y="262" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#c2410c" text-anchor="start" >company-wide queries</text>
+<line x1="600" y1="396" x2="448" y2="396" stroke="#c2410c" stroke-width="3.2" marker-end="url(#mc)"/>
+<line x1="440" y1="430" x2="592" y2="430" stroke="#c2410c" stroke-width="3.2" stroke-dasharray="3 5" marker-end="url(#mc)"/>
+<rect x="452.0" y="334" width="136" height="26" rx="13" fill="#c2410c" stroke="none" stroke-width="1.5" />
+<text x="520.0" y="352" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="bold" fill="white" text-anchor="middle" >postgres_fdw link</text>
+<text x="520.0" y="384" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#c2410c" text-anchor="middle" >←  SQL + filter</text>
+<text x="520.0" y="452" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#c2410c" text-anchor="middle" >rows  →</text>
+<text x="520.0" y="470" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#5b616b" text-anchor="middle" >1,000 per fetch</text>
+<line x1="1000" y1="396" x2="1152" y2="396" stroke="#c2410c" stroke-width="3.2" marker-end="url(#mc)"/>
+<line x1="1160" y1="430" x2="1008" y2="430" stroke="#c2410c" stroke-width="3.2" stroke-dasharray="3 5" marker-end="url(#mc)"/>
+<rect x="1012.0" y="334" width="136" height="26" rx="13" fill="#c2410c" stroke="none" stroke-width="1.5" />
+<text x="1080.0" y="352" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="bold" fill="white" text-anchor="middle" >postgres_fdw link</text>
+<text x="1080.0" y="384" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#c2410c" text-anchor="middle" >SQL + filter  →</text>
+<text x="1080.0" y="452" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12.5" font-weight="bold" fill="#c2410c" text-anchor="middle" >←  rows</text>
+<text x="1080.0" y="470" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11.5" font-weight="normal" fill="#5b616b" text-anchor="middle" >1,000 per fetch</text>
+<path d="M240.0,556 C240.0,816 1360.0,816 1360.0,556" fill="none" stroke="#aab0ba" stroke-width="2" stroke-dasharray="4 8"/>
+<rect x="604" y="780" width="392" height="28" rx="14" fill="white" stroke="#aab0ba" stroke-width="1.2" />
+<text x="800" y="799" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="bold" fill="#5b616b" text-anchor="middle" >no link: north and south never talk to each other</text>
+<rect x="40" y="830" width="1520" height="150" rx="14" fill="white" stroke="#aab0ba" stroke-width="1.5" />
+<text x="60" y="860" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="16" font-weight="bold" fill="#16181d" text-anchor="start" >What happens on a postgres_fdw link when the coordinator is asked about all_claim</text>
+<rect x="60" y="876" width="270" height="86" rx="8" fill="#f2f4f7" stroke="#c3c8d0" stroke-width="1.5" />
+<text x="74" y="900" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#c2410c" text-anchor="start" >1  Open</text>
+<text x="74" y="924" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >a normal PostgreSQL connection</text>
+<text x="74" y="944" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >to the station's address:port</text>
+<line x1="333" y1="919" x2="356" y2="919" stroke="#5b616b" stroke-width="2.2" marker-end="url(#mg)"/>
+<rect x="360" y="876" width="270" height="86" rx="8" fill="#f2f4f7" stroke="#c3c8d0" stroke-width="1.5" />
+<text x="374" y="900" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#c2410c" text-anchor="start" >2  Send SQL</text>
+<text x="374" y="924" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >SELECT … FROM public.claim</text>
+<text x="374" y="944" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >WHERE office_id = 27 AND …</text>
+<line x1="633" y1="919" x2="656" y2="919" stroke="#5b616b" stroke-width="2.2" marker-end="url(#mg)"/>
+<rect x="660" y="876" width="270" height="86" rx="8" fill="#f2f4f7" stroke="#c3c8d0" stroke-width="1.5" />
+<text x="674" y="900" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#c2410c" text-anchor="start" >3  Station works</text>
+<text x="674" y="924" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >runs the query on its own</text>
+<text x="674" y="944" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >fragment, locally</text>
+<line x1="933" y1="919" x2="956" y2="919" stroke="#5b616b" stroke-width="2.2" marker-end="url(#mg)"/>
+<rect x="960" y="876" width="270" height="86" rx="8" fill="#f2f4f7" stroke="#c3c8d0" stroke-width="1.5" />
+<text x="974" y="900" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#c2410c" text-anchor="start" >4  Rows return</text>
+<text x="974" y="924" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >in blocks of 1,000;</text>
+<text x="974" y="944" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >each block is one round trip</text>
+<line x1="1233" y1="919" x2="1256" y2="919" stroke="#5b616b" stroke-width="2.2" marker-end="url(#mg)"/>
+<rect x="1260" y="876" width="270" height="86" rx="8" fill="#f2f4f7" stroke="#c3c8d0" stroke-width="1.5" />
+<text x="1274" y="900" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14.5" font-weight="bold" fill="#c2410c" text-anchor="start" >5  Combine</text>
+<text x="1274" y="924" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >central joins / sums them</text>
+<text x="1274" y="944" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#16181d" text-anchor="start" >with its own local rows</text>
+<text x="40" y="1012" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="13" font-weight="normal" fill="#5b616b" text-anchor="start" >Which physical machine runs which station is configuration (deploy.toml). With 2 machines, central and north share one; with 3 machines, each station has its own. The links are the same either way: address and port.</text>
+</svg>
