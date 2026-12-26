@@ -715,13 +715,17 @@ dashboard still runs. Each page has links to the other two UIs.
 - **Retrieval graph (SVG):** client → the station that runs the query → every database, grouped
   by machine from `deploy.toml`. Each read station shows its scans (local or Foreign Scan), the
   rows read and the pushed-down WHERE. An edge to another machine is marked as a LAN hop, with the
-  delay state and the estimated round trips (T3's estimate from `queries.plan_summary`).
+  delay state and the estimated round trips (the same estimate as `make bench`, from `queries.plan_summary`).
   Unread stations are grey, a down station is red with the error. The delay state is measured:
   one `postgres_fdw` query from central to each station on another machine (off ≈ 20 ms, on ≈
   480 ms; threshold 3 × `delay_ms`).
 - **Plan tree:** `EXPLAIN (VERBOSE, FORMAT JSON)`, with ANALYZE when ticked. Each leaf (scan) is
   coloured by the station it reads, with its relation, rows, pushed-down WHERE and Remote SQL.
   The Foreign Scan count is the same as in `make query Q=n EXPLAIN=1`.
+- **Raw rows received from each database:** one part per scan of the plan; opening it replays that
+  scan's Remote SQL on its station (or reads the local table with the plan's filter) over a direct
+  read-only connection and shows the row count, the plan's ANALYZE count next to it, and the first
+  20 rows (up to 200) as raw text (`GET /api/query/raw?q=3&on=central&scan=0&limit=20`).
 - **JSON API**, for curl: `GET /api/query?q=3&on=central&analyze=1[&office=27&month=2025-01]`
   and `GET /api/query/meta`.
 - **Safety:** read-only connections (`default_transaction_read_only=on`), connect timeout 2 s,
@@ -730,6 +734,15 @@ dashboard still runs. Each page has links to the other two UIs.
   internet).
 
 Bookmarkable: `/query?q=1&on=north&run=1`, `/query?q=3&analyze=1&run=1`, `/query?q=3&on=south&run=1`.
+
+The query page also has a **demo guide** strip (one button per step of D3–D6: it sets the controls,
+runs, and marks whether the expected outcome appeared; D5 has a server-side "Q4 = Q5?" check; D6
+shows the current delay state and each run's time next to the saved no-delay median), and a
+collapsible **raw `EXPLAIN (VERBOSE)` text** of the plan, with Foreign Scan and Remote SQL lines
+highlighted. **`/figures`** (same app, `ridb/figures_app.py`) has one card per figure N1–N5 with
+the assignment's wording, the numbers and their source, labelled either "live, read now"
+(N1 counts, N2 plans, N4 cross-region rows, N3 "measure now") or "measured by make bench"
+(`results/*.json|csv`: N3 table, N4 30 % prediction, N5 sizes). It never writes to `results/`.
 
 ---
 
@@ -795,6 +808,8 @@ keeps working.
 │   ├── dash_app.py                  dashboard web app (Flask)
 │   ├── query_app.py                 query page at /query on the dashboard port (extra)
 │   ├── query_page.html              its HTML/JS (SVG graph, plan tree; no external resources)
+│   ├── figures_app.py               figures N1-N5 view at /figures (extra; read-only)
+│   ├── figures_page.html            its HTML/JS
 │   ├── ping.py                      SELECT 1 to every station from the tools container
 │   └── __init__.py                  package marker
 ├── scripts/

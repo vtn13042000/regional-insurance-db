@@ -231,7 +231,7 @@ td:first-child,th:first-child{text-align:left}th{color:var(--mute);font-weight:5
 .ev .lost{color:var(--down);font-weight:600}.ev .restored,.ev .connected{color:var(--up);font-weight:600}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
 </style></head><body>
-<header><h1>Dashboard · 3 trạm + reference</h1><span id="clock"></span><a id="entry" href="#">entry UI</a><a href="/query">query</a></header>
+<header><h1>Dashboard · 3 trạm + reference</h1><span id="clock"></span><a id="entry" href="#">entry UI</a><a href="/query">query</a><a href="/figures">figures</a></header>
 <div class="wrap">
 <div class="tiles" id="tiles"></div>
 <div class="two">

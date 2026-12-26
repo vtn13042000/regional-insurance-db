@@ -42,7 +42,20 @@ D7 and D8 can also be done by hand in the browser: entry UI → "New policyholde
 D8 `make stop STATION=south`, try the same holder form (red error, nothing written), `make query
 Q=1` (works), `make query Q=2` (fails), `make start STATION=south`, `make query Q=2` (works).
 
+## Browser route for D3–D6 and N1–N5 (alternative to the commands)
+
+Extra beyond the assignment; the commands above remain the reference.
+
+| Step | In the browser (`http://<A>:8002/`) | Expected |
+|---|---|---|
+| D3 | `/query`, demo guide: "Q1 on north", then "Q2 on central" | ✓ marks: `Foreign Scan nodes 0, IDENTICAL`; `IDENTICAL (3 rows)` |
+| D4 | "Q3 on central + ANALYZE", then "Q3 on south — DIFFERENT is intended"; open "EXPLAIN (ANALYZE, VERBOSE) — raw plan text" | ✓ `IDENTICAL, stations touched: central, north, south`; ✓ `DIFFERENT, as intended`; raw plan with 6 highlighted Foreign Scans and "same plan as the tree ✓" |
+| D5 | "Q4 on central", "Q5 on central", "Q4 = Q5?" | ✓ `YES: Q4 N rows = Q5 N rows, same claim_id set` (3690 on a fresh load) |
+| D6 | type `make delay-on` in a terminal, then "Q1 on north", "Q2 on central", "Q3 on central"; `make delay-off` at the end | badge `delay 30 ms: ON`; each run's time next to the saved no-delay median (Q1 about the same, Q2 and Q3 several times slower) |
+| N1–N5 | `/figures` (N2: "compute now"; N3: "measure now" in the current delay state) | one card per figure: the assignment's wording, the numbers, "live, read now" or "measured by make bench on …" on each block |
+
 ## Which station to stop in D8
+
 
 | k | Stop | Why |
 |---|---|---|

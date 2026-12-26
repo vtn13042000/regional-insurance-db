@@ -710,12 +710,16 @@ load lỗi, dashboard vẫn chạy. Mỗi trang có link sang hai UI còn lại.
 - **Retrieval graph (SVG):** client → station chạy query → mọi database, nhóm theo machine trong
   `deploy.toml`. Mỗi station được đọc hiện các scan (local hay Foreign Scan), số dòng đọc và WHERE
   được push down. Cạnh tới machine khác được đánh dấu là LAN hop, kèm trạng thái delay và số round
-  trip ước tính (cách ước tính của T3 trong `queries.plan_summary`). Station không được đọc có
+  trip ước tính (cùng cách ước tính với `make bench`, trong `queries.plan_summary`). Station không được đọc có
   màu xám, station down có màu đỏ kèm lỗi. Trạng thái delay được đo: một query `postgres_fdw` từ
   central tới mỗi station trên machine khác (off ≈ 20 ms, on ≈ 480 ms; ngưỡng 3 × `delay_ms`).
 - **Plan tree:** `EXPLAIN (VERBOSE, FORMAT JSON)`, thêm ANALYZE khi được chọn. Mỗi lá (scan) được tô
   màu theo station mà nó đọc, kèm relation, số dòng, WHERE được push down và Remote SQL. Số Foreign
   Scan trùng với `make query Q=n EXPLAIN=1`.
+- **Raw rows received from each database:** mỗi scan của plan là một phần; khi mở ra, trang chạy
+  lại Remote SQL của scan đó trên station của nó (hoặc đọc bảng local với filter của plan) qua một
+  kết nối read-only trực tiếp, rồi hiện số dòng, số dòng ANALYZE của plan bên cạnh, và 20 dòng đầu
+  (tối đa 200) ở dạng raw text (`GET /api/query/raw?q=3&on=central&scan=0&limit=20`).
 - **JSON API** để dùng với curl: `GET /api/query?q=3&on=central&analyze=1[&office=27&month=2025-01]`
   và `GET /api/query/meta`.
 - **An toàn:** kết nối read-only (`default_transaction_read_only=on`), connect timeout 2 s,
@@ -724,6 +728,15 @@ load lỗi, dashboard vẫn chạy. Mỗi trang có link sang hai UI còn lại.
   internet).
 
 Có thể bookmark: `/query?q=1&on=north&run=1`, `/query?q=3&analyze=1&run=1`, `/query?q=3&on=south&run=1`.
+
+Trang query còn có dải **demo guide** (mỗi bước D3–D6 một nút: nút đặt sẵn các control, chạy, và
+đánh dấu kết quả có đúng như mong đợi không; D5 có phép kiểm tra "Q4 = Q5?" chạy phía server; D6
+hiện trạng thái delay hiện tại và thời gian của mỗi lần chạy cạnh median không trễ đã lưu), và một
+khối **raw `EXPLAIN (VERBOSE)` text** của plan (mở/đóng được), các dòng Foreign Scan và Remote SQL
+được tô màu. **`/figures`** (cùng app, `ridb/figures_app.py`) có mỗi figure N1–N5 một card, gồm
+câu chữ của đề, các con số và nguồn của chúng, được ghi rõ là "live, read now" (số dòng N1, plan
+N2, dòng liên vùng N4, "measure now" của N3) hay "measured by make bench" (`results/*.json|csv`:
+bảng N3, dự đoán 30 % của N4, dung lượng N5). Trang không bao giờ ghi vào `results/`.
 
 ---
 
@@ -789,6 +802,8 @@ chạy được.
 │   ├── dash_app.py                  dashboard web app (Flask)
 │   ├── query_app.py                 query page at /query on the dashboard port (extra)
 │   ├── query_page.html              its HTML/JS (SVG graph, plan tree; no external resources)
+│   ├── figures_app.py               figures N1-N5 view at /figures (extra; read-only)
+│   ├── figures_page.html            its HTML/JS
 │   ├── ping.py                      SELECT 1 to every station from the tools container
 │   └── __init__.py                  package marker
 ├── scripts/

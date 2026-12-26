@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Figures N1–N5</title>
+<!-- Figures N1–N5 view (extra beyond the assignment), served by the dashboard app at /figures.
+     No external resources. Every block says where its numbers come from: "live, read now" or
+     "measured by make bench". The figure wording comes from the server (figures_app.FIGURE_VI). -->
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#667085;--line:#d9dde3;--ok:#127a3e;--okbg:#e7f6ec;--bad:#b42318;--badbg:#fdecea;--warn:#9a5b00;
+ --north:#2563eb;--central:#c2410c;--south:#047857;--reference:#7c3aed}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:10px 16px;background:#1d2330;color:#fff;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}header a{color:#9cc0ff}header .here{color:#fff;font-weight:600;text-decoration:none;border-bottom:2px solid #9cc0ff}
+header .note{font-size:12px;color:#c7cbd4}
+.wrap{padding:12px 16px;display:grid;gap:12px;max-width:1880px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.fh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.fn{font-size:18px;font-weight:800;color:#1d2330;background:#eef0f3;border-radius:6px;padding:0 8px}
+.fq{font-size:15px;font-weight:600;color:var(--ink);font-family:"Segoe UI","Helvetica Neue",Roboto,Arial,"Liberation Sans","Noto Sans","DejaVu Sans",system-ui,sans-serif;min-width:0}
+.vi{font-family:"Segoe UI","Helvetica Neue",Roboto,Arial,"Liberation Sans","Noto Sans","DejaVu Sans",system-ui,sans-serif}
+.blk{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+.badge{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-weight:600;white-space:nowrap}
+.b-live{background:#e8f1ff;color:#1d4ed8;border:1px solid #93b4f5}.b-meas{background:#f3eefe;color:#5b21b6;border:1px solid #c4b0f3}
+.b-pred{background:#fff6e5;color:var(--warn);border:1px solid #e3b35b}
+.b-ok{background:var(--okbg);color:var(--ok);border:1px solid var(--ok)}.b-bad{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
+.b-mute{background:#eef0f3;color:#475467;border:1px solid #c5cad3}
+.src{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0;font-size:12px;color:var(--mute)}
+.err{background:var(--badbg);color:var(--bad);border:1px solid #f1b5ae;border-radius:6px;padding:5px 9px;margin:6px 0;word-break:break-word;font-weight:500}
+.meta{font-size:12px;color:var(--mute)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.tblwrap{overflow-x:auto;margin-top:6px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{padding:3px 9px;text-align:left;border-bottom:1px solid #eef0f3;vertical-align:top}
+th{background:#f1f3f6;color:#475467;font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap}
+td code,li code{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f6;padding:0 3px;border-radius:3px}
+.why{margin-top:8px;background:#fbfcfd;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px}
+.why ul{margin:4px 0 0;padding-left:18px}.why li{margin:2px 0}
+.bar{display:flex;width:180px;height:12px;border-radius:3px;overflow:hidden;position:relative;background:#eef0f3}
+.bar span{display:block;height:100%}
+.bar i{position:absolute;top:-2px;bottom:-2px;width:0;border-left:1.5px dashed #1d2330}
+button{font:inherit;font-weight:600;padding:4px 14px;border-radius:6px;border:0;background:#1d4ed8;color:#fff;cursor:pointer}
+button:disabled{background:#94a3b8;cursor:wait}
+a.btn{display:inline-block;font-size:12px;padding:1px 8px;border-radius:5px;background:#eef2ff;border:1px solid #c7d2fe;color:#1d4ed8;text-decoration:none;white-space:nowrap}
+.fs{display:block;white-space:nowrap}
+.mono{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:1300px){.cols{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header><h1>Figures N1–N5</h1>
+<nav><a href="/">dashboard</a> · <a href="/query">query</a> · <a class="here" href="/figures">figures</a> · <a id="entrylink" href="#">entry UI</a></nav>
+<span class="note">extra beyond the assignment: the five figures to explain, with their numbers and where they come from; read-only</span></header>
+<div class="wrap">
+
+<div class="card" id="c-top"><div id="top" class="meta">loading…</div></div>
+
+<div class="card" id="N1"><div class="fh"><span class="fn">N1</span><div class="fq" id="q-N1"></div></div>
+ <div class="src" id="s-N1"></div><div id="b-N1">loading…</div>
+ <div class="why"><b>Why</b> <span class="meta">(from docs/RESULTS_NOTES.md, N1)</span><ul>
+  <li><code>policyholder</code> is split by <code>home_region</code>, and the generator draws regions with the weights shown above (40 / 17 / 43 %).</li>
+  <li>Every other fragmented table is derived from <code>policyholder</code> through its parent chain, so it follows the same split. The small differences come from the random number of policies per holder and claims per policy.</li>
+  <li>For every fragmented table the sum of the three fragments equals the reference; each replica of <code>plan</code> and <code>office</code> equals the reference. <code>make check</code> proves more than equal counts: each <code>all_&lt;table&gt;</code> view equals the reference table as a multiset of full rows.</li></ul></div></div>
+
+<div class="card" id="N2"><div class="fh"><span class="fn">N2</span><div class="fq" id="q-N2"></div></div>
+ <div class="src" id="s-N2"></div>
+ <div><button id="n2go">compute now</button> <span class="meta">runs EXPLAIN (VERBOSE) of the six query/station pairs on their stations (no ANALYZE: the queries are not executed)</span></div>
+ <div id="b-N2"></div>
+ <div class="why"><b>Why</b> <span class="meta">(from docs/RESULTS_NOTES.md, N2)</span><ul>
+  <li>"Pushed down" is the <code>WHERE</code> of the scan's <code>Remote SQL</code>, so the remote station filters before sending.</li>
+  <li><b>Q1 runs on one station:</b> on <code>north</code> the plan has no <code>Foreign Scan</code> at all. On central (comparison only) the declared <code>CHECK (home_region = '&lt;station&gt;')</code> on the foreign <code>policyholder</code> prunes <code>south.policyholder</code>, but <code>policy</code> has no region column, so <code>south.policy</code> is still fetched with only the date pushed down.</li>
+  <li><b>Q3 reads every station</b> because a claim is stored with its policy, not at the filing office. The claim filter is pushed down, but the joins to <code>policy</code> and <code>policyholder</code> pull those fragments in full.</li>
+  <li><b>Q4 versus Q5:</b> Q4 pushes the JSON path filter down; Q5 fetches the whole <code>claim_health_item</code> fragments (the join is not pushed down).</li></ul></div></div>
+
+<div class="card" id="N3"><div class="fh"><span class="fn">N3</span><div class="fq" id="q-N3"></div></div>
+ <div class="src" id="s-N3"></div><div id="b-N3">loading…</div>
+ <div class="blk"><div class="src"><span class="badge b-live">live, read now</span> <b>current delay state:</b> <span id="n3delay">…</span> <button id="n3dly" style="padding:1px 10px;font-size:12px">refresh</button></div>
+  <div class="meta">The page cannot switch the delay itself: type <code>make delay-on</code> / <code>make delay-off</code> in a terminal on machine A (the delay is a netem qdisc in central's container), then press "measure now".</div>
+  <div style="margin-top:4px"><button id="n3go">measure now</button> <span class="meta">Q1@north, Q2, Q3: 5 runs each on a new connection, first discarded, median of runs 2–5 (the make bench method), in the current delay state. About 4 s with the delay off, about 20 s with it on. Nothing is written to <code>results/</code>.</span></div>
+  <div id="b-N3m"></div></div>
+ <div class="why"><b>Why</b> <span class="meta">(from docs/RESULTS_NOTES.md, N3)</span><ul>
+  <li><b>Q1 is unchanged:</b> it runs on <code>north</code> and never crosses the delayed link.</li>
+  <li><b>The delay costs one round trip each:</b> the increase of every central query is close to (round trips to south) × 30 ms. Per foreign scan postgres_fdw uses <code>DECLARE CURSOR</code>, one <code>FETCH</code> per started block of <span class="ffs"></span> rows and <code>CLOSE</code>; per remote server and query it adds <code>START TRANSACTION</code> and <code>COMMIT</code>.</li>
+  <li><b>Same machine versus machine B:</b> <code>north</code> is on central's machine and is not delayed (<code>probe_north</code>); <code>south</code> is on machine B: the trivial FDW probe takes 5 round trips. So only south's share of round trips counts, even though Q2 and Q3 also read north.</li></ul></div></div>
+
+<div class="card" id="N4"><div class="fh"><span class="fn">N4</span><div class="fq" id="q-N4"></div></div>
+ <div class="src" id="s-N4"></div><div id="b-N4">loading…</div>
+ <div class="blk"><div class="src"><span class="badge b-pred">PREDICTION, not measured</span><span id="s-N4p"></span></div><div id="b-N4p"></div></div>
+ <div class="why"><b>Why</b> <span class="meta">(from docs/RESULTS_NOTES.md, N4)</span><ul>
+  <li>A cross-region claim is a claim whose filing office's region differs from the holder's <code>home_region</code>. It is stored on the holder's station.</li>
+  <li>If claims were stored at the filing office, Q3 would be local to south. They are stored with their policy, which keeps every FK and every claim transaction on one station, so the rows on north and central can only be found by asking those stations. Even with 0 % cross-region claims the coordinator would have to ask them, because it cannot know there are none.</li>
+  <li>For 30 % (prediction): the stations touched do not change; the cost is dominated by fetching the <code>policy</code> and <code>policyholder</code> fragments, which does not depend on the cross-region rate, so the number of round trips should stay about the same.</li></ul></div></div>
+
+<div class="card" id="N5"><div class="fh"><span class="fn">N5</span><div class="fq" id="q-N5"></div></div>
+ <div class="src" id="s-N5"></div><div id="b-N5">loading…</div>
+ <div class="why"><b>Why</b> <span class="meta">(from docs/RESULTS_NOTES.md, N5)</span><ul id="why5"></ul></div></div>
+</div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const COL={north:'#2563eb',central:'#c2410c',south:'#047857',reference:'#7c3aed'};
+const ST=['north','central','south'];
+let META=null,N3S=null;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const fmt=(n,d)=>n==null?'—':Number(n).toLocaleString('en-US',d!=null?{minimumFractionDigits:d,maximumFractionDigits:d}:{});
+const mib=b=>b==null?'—':(b/1048576).toFixed(2)+' MiB';
+const chip=s=>'<span class="chip" style="background:'+(COL[s]||'#475467')+'">'+esc(s)+'</span>';
+function srcBadge(src){if(!src)return '<span class="badge b-mute">source unknown</span>';
+ if(src.kind==='live')return '<span class="badge b-live">live, read now</span>'+(src.load_id?' <span>load '+esc(src.load_id)+'</span>':'')+(src.how?' <span>· '+esc(src.how)+'</span>':'');
+ return '<span class="badge b-meas">'+esc(src.label)+'</span>';}
+async function getJ(u,ms){const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms||30000);
+ try{const r=await fetch(u,{cache:'no-store',signal:ac.signal});const j=await r.json();if(!r.ok&&!j.error)j.error='HTTP '+r.status;return j;}
+ finally{clearTimeout(t);}}
+function errBox(e){return '<div class="err">'+esc(e)+'</div>';}
+
+// ------------------------------------------------------------------ meta
+async function init(){
+ try{META=await getJ('/api/figures/meta');}catch(e){$('#top').innerHTML=errBox('cannot load /api/figures/meta: '+e);return;}
+ $('#entrylink').href=META.apps.entry;
+ for(const k of ['N1','N2','N3','N4','N5'])$('#q-'+k).textContent='“'+META.figures[k]+'”';
+ document.querySelectorAll('.ffs').forEach(e=>e.textContent=fmt(META.fdw_fetch_size));
+ const m=META.measured,f=META.files;
+ $('#top').innerHTML='<b>Two kinds of numbers, never mixed:</b> '+
+  '<span class="badge b-live">live, read now</span> read from the running databases when the card loads or a button is pressed'+
+  (META.live_load.load_id?' (load <b>'+esc(META.live_load.load_id)+'</b>, dataset '+esc(META.live_load.dataset)+')':'')+(META.live_load_error?' — '+esc(META.live_load_error):'')+
+  ' · '+(m?'<span class="badge b-meas">'+esc(m.label)+'</span> read from <code>results/</code> (dataset '+esc(m.dataset)+')':'<span class="badge b-bad">no measured files: '+esc(META.measured_error)+'</span>')+
+  (m&&META.live_load.load_id&&m.load_id!==META.live_load.load_id?'<div class="meta" style="margin-top:3px">The measured run and the running databases are different loads ('+esc(m.load_id)+' vs '+esc(META.live_load.load_id)+'), and the live data may include rows inserted since (e.g. by D7), so live and measured numbers can differ slightly.</div>':'')+
+  '<div class="meta" style="margin-top:3px">files: '+Object.entries(f).map(([k,v])=>'<code>results/'+esc(k)+'</code> '+(v.present?'✓'+(v.count!=null?' ('+v.count+')':''):'<b style="color:#b42318">missing</b>')).join(' · ')+'</div>';
+ loadN1();loadN3();loadN4();loadN5();loadDelay();
+ $('#n2go').onclick=loadN2;$('#n3go').onclick=measure;$('#n3dly').onclick=loadDelay;
+ $('#s-N2').innerHTML='<span class="badge b-live">live, computed when you press the button</span>';}
+
+// ------------------------------------------------------------------ N1
+async function loadN1(){let j;try{j=await getJ('/api/figures/n1');}catch(e){$('#b-N1').innerHTML=errBox('N1: '+e);return;}
+ $('#s-N1').innerHTML=srcBadge(j.source);
+ const w=j.generator_weights;window._n1w=w;let h='';
+ Object.values(j.errors||{}).forEach(e=>h+=errBox(e));
+ const mk=t=>t.equal==null?'<span class="badge b-mute">?</span>':(t.equal?'<span class="badge b-ok">=</span>':'<span class="badge b-bad">≠</span>');
+ h+='<div class="tblwrap"><table><tr><th>table</th>'+ST.map(s=>'<th class="n">'+chip(s)+'</th>').join('')+'<th class="n">sum</th><th class="n">'+chip('reference')+'</th><th>sum = ref?</th><th class="n">share north / central / south</th><th>split</th><th class="n">generator summary.json</th></tr>';
+ if(w)h+='<tr><td><i>generator weights</i></td><td colspan="5" class="meta">datagen/de05_insurance/generate.py <code>WEIGHTS</code></td><td></td><td class="n">'+ST.map(s=>fmt(w[s],1)).join(' / ')+' %</td><td>'+bar(w)+'</td><td></td></tr>';
+ for(const t of j.tables){const fr=t.kind==='fragmented';
+  h+='<tr><td><code>'+esc(t.table)+'</code>'+(fr?'':' <span class="meta">replicated</span>')+'</td>'+ST.map(s=>'<td class="n">'+fmt(t[s])+'</td>').join('')+
+   '<td class="n">'+(fr?'<b>'+fmt(t.sum)+'</b>':'<span class="meta">copies</span>')+'</td><td class="n">'+fmt(t.reference)+'</td><td>'+mk(t)+(fr?'':' <span class="meta">each copy</span>')+'</td>'+
+   '<td class="n">'+(t.share?ST.map(s=>fmt(t.share[s],2)).join(' / ')+' %':'')+'</td><td>'+(t.share?bar(t.share):'')+'</td><td class="n">'+fmt(t.summary_json)+'</td></tr>';}
+ h+='</table></div><div class="meta">'+esc(j.summary_json_note)+'. Dashed lines in the bars: the generator boundaries ('+(w?fmt(w.north,0)+' % and '+fmt(w.north+w.central,0)+' %':'?')+').'+(j.generator_weights_error?' '+esc(j.generator_weights_error):'')+(j.summary_json_error?' summary.json: '+esc(j.summary_json_error):'')+'</div>';
+ $('#b-N1').innerHTML=h;}
+function bar(sh){let h='<div class="bar">'+ST.map(s=>'<span style="width:'+sh[s]+'%;background:'+COL[s]+'"></span>').join('');
+ const g=window._n1w;if(g)h+='<i style="left:'+g.north+'%"></i><i style="left:'+(g.north+g.central)+'%"></i>';return h+'</div>';}
+
+// ------------------------------------------------------------------ N2
+async function loadN2(){const b=$('#n2go');b.disabled=true;$('#b-N2').innerHTML='<div class="meta">computing…</div>';const t0=Date.now();
+ let j;try{j=await getJ('/api/figures/n2',40000);}catch(e){$('#b-N2').innerHTML=errBox('N2: '+e);b.disabled=false;return;}
+ b.disabled=false;
+ $('#s-N2').innerHTML=srcBadge(j.source)+' <span>computed in '+((Date.now()-t0)/1000).toFixed(1)+' s</span>'+(j.q3_params?' <span>· Q3: office '+j.q3_params.office_id+', month '+esc(j.q3_params.month)+'</span>':'');
+ const ms=j.measured;
+ let h='<div class="tblwrap"><table><tr><th>query @ station</th><th>stations touched</th><th class="n">Foreign Scans</th><th class="n">'+(ms?'<span class="badge b-meas" title="'+esc(ms.source.label)+'">make bench</span>':'')+'</th><th>each Foreign Scan: relation — condition pushed down to the remote station</th></tr>';
+ for(const p of j.pairs){
+  if(p.error){h+='<tr><td><b>'+esc(p.key)+'</b></td><td colspan="4">'+errBox(p.error)+'</td></tr>';continue;}
+  const mm=ms&&ms.pairs[p.key];
+  h+='<tr><td><b>'+esc(p.key)+'</b><br><a class="btn" href="'+esc(p.query_link)+'">open on /query</a></td><td>'+p.stations_touched.map(chip).join(' ')+'</td><td class="n"><b>'+p.foreign_scan_count+'</b></td><td class="n meta">'+(mm?mm.foreign_scan_count:'')+'</td><td>'+
+   (p.foreign_scans.length?p.foreign_scans.map(f=>'<span class="fs">'+chip(f.station)+' <code>'+esc(f.relation)+'</code> — '+(f.pushed_down?'<code>'+esc(f.pushed_down)+'</code>':'<i>none: whole table</i>')+'</span>').join(''):'<i>no Foreign Scan: only local scans of '+esc(p.local_scans.join(', '))+'</i>')+
+   '</td></tr>';}
+ h+='</table></div>'+(ms?'<div class="meta">The "make bench" column is the Foreign Scan count in <code>results/metrics.json</code> ('+esc(ms.source.label)+'), for comparison only.</div>':(j.measured_error?'<div class="meta">'+esc(j.measured_error)+'</div>':''));
+ $('#b-N2').innerHTML=h;}
+
+// ------------------------------------------------------------------ N3
+async function loadN3(){let j;try{j=await getJ('/api/figures/n3');}catch(e){$('#b-N3').innerHTML=errBox('N3: '+e);return;}
+ N3S=j;$('#s-N3').innerHTML=srcBadge(j.source)+' <span>· results/results.csv, results/metrics.json</span>';
+ let h='';(j.errors||[]).forEach(e=>h+=errBox(e));
+ if(j.rows.length){
+  h+='<div class="tblwrap"><table><tr><th>query @ client</th><th>where it reads</th><th class="n">median off (ms)</th><th class="n">median on (ms)</th><th class="n">delta (ms)</th><th class="n">delta ÷ '+j.delay_ms+' ms</th><th class="n">round trips to south (est.)</th><th class="n">delta per round trip (ms)</th></tr>';
+  for(const r of j.rows){const where=whereReads(r);
+   h+='<tr><td><b>'+esc(r.key)+'</b></td><td class="meta">'+where+'</td><td class="n">'+fmt(r.median_off_ms,1)+'</td><td class="n">'+fmt(r.median_on_ms,1)+'</td><td class="n"><b>'+fmt(r.delta_ms,1)+'</b></td><td class="n">'+fmt(r.delta_in_delay_units,1)+'</td><td class="n">'+fmt(r.round_trips_estimate)+'</td><td class="n">'+(r.delta_per_round_trip_ms!=null?fmt(r.delta_per_round_trip_ms,1):'—')+'</td></tr>';}
+  h+='</table></div>';}
+ h+='<div class="meta">Method: '+esc(j.method||'')+' Delayed station(s): '+esc((j.delayed_stations||[]).join(', '))+'. Round trips: the make bench estimate (<code>queries.plan_summary</code>).</div>';
+ $('#b-N3').innerHTML=h;}
+// "where it reads", from the deployment (/api/figures/meta stations), not hard-coded for k = 2
+function whereReads(r){const S=META.stations,cm=S.central.machine,m=s=>S[s]?S[s].machine:'?';
+ if(r.query.startsWith('probe_')){const s=r.query.slice(6);return s+': machine '+m(s)+(m(s)===cm?', same machine as central, not delayed':', other machine, delayed');}
+ if(r.client!=='central')return r.client+' only (its own tables, no other station)';
+ return ['north','south'].map(s=>s+' (machine '+m(s)+(m(s)===cm?'':', delayed')+')').join(' + ')+' + central';}
+async function loadDelay(){$('#n3delay').textContent='measuring…';
+ try{const d=await getJ('/api/query/delay',15000);$('#n3delay').innerHTML=delayTxt(d);}catch(e){$('#n3delay').textContent='unknown: '+e;}}
+function delayTxt(d){return '<span class="badge '+(d.state==='on'?'b-bad':'b-mute')+'">delay '+d.delay_ms+' ms: '+esc(String(d.state).toUpperCase())+'</span> <span class="meta">'+
+ Object.entries(d.probe||{}).map(([s,v])=>'FDW probe central→'+esc(s)+': '+(v.ms!=null?v.ms+' ms':esc(v.error||'n/a'))).join(' · ')+(d.error?esc(d.error):'')+' (on if &gt; '+3*d.delay_ms+' ms)</span>';}
+async function measure(){const b=$('#n3go');b.disabled=true;const t0=Date.now();const tk=setInterval(()=>{$('#b-N3m').innerHTML='<div class="meta">measuring… '+((Date.now()-t0)/1000).toFixed(0)+' s</div>';},500);
+ let j;try{j=await getJ('/api/figures/n3/measure',120000);}catch(e){j={error:String(e)};}
+ clearInterval(tk);b.disabled=false;
+ if(!j.items){$('#b-N3m').innerHTML=errBox('measure now: '+(j.error||'failed'));return;}
+ $('#n3delay').innerHTML=delayTxt(j.delay);
+ const saved={};((N3S&&N3S.rows)||[]).forEach(r=>saved[r.key]=r);
+ const st=j.delay.state;
+ let h='<div class="src" style="margin-top:6px"><span class="badge b-live">live, measured now</span> <span>delay state during the run: <b>'+esc(String(st).toUpperCase())+'</b> · '+j.total_s+' s · Q3 parameters from '+esc(j.q3_params_from)+'</span></div>';
+ h+='<div class="tblwrap"><table><tr><th>query @ client</th><th>5 runs now (ms)</th><th class="n">median now (runs 2–5)</th><th class="n"><span class="badge b-meas">saved</span> median off</th><th class="n"><span class="badge b-meas">saved</span> median on</th><th>now vs saved '+esc(st==='on'?'on':'off')+'</th></tr>';
+ for(const it of j.items){const s=saved[it.key];
+  if(it.error){h+='<tr><td><b>'+esc(it.key)+'</b></td><td colspan="5">'+errBox(it.error)+'</td></tr>';continue;}
+  const ref=s?(st==='on'?s.median_on_ms:s.median_off_ms):null;
+  h+='<tr><td><b>'+esc(it.key)+'</b></td><td class="mono">'+it.times_ms.map((t,i)=>'<span style="'+(i?'':'color:#98a2b3;text-decoration:line-through')+'">'+t.toFixed(1)+'</span>').join(' ')+'</td><td class="n"><b>'+fmt(it.median_ms,1)+'</b></td><td class="n">'+(s?fmt(s.median_off_ms,1):'—')+'</td><td class="n">'+(s?fmt(s.median_on_ms,1):'—')+'</td><td>'+(ref&&(st==='on'||st==='off')?(Math.abs(it.median_ms-ref)<META.delay_ms?'≈ the saved '+esc(st)+' median (within one '+META.delay_ms+' ms round trip)':'×'+(it.median_ms/ref).toFixed(2)+' of the saved '+esc(st)+' median'):'<span class="meta">delay state '+esc(st)+'</span>')+'</td></tr>';}
+ h+='</table></div><div class="meta">'+esc(j.method)+'. The first run (struck through) also opens the postgres_fdw connections.</div>';
+ $('#b-N3m').innerHTML=h;}
+
+// ------------------------------------------------------------------ N4
+async function loadN4(){let j;try{j=await getJ('/api/figures/n4');}catch(e){$('#b-N4').innerHTML=errBox('N4: '+e);return;}
+ $('#s-N4').innerHTML=srcBadge(j.source);let h='';
+ Object.values(j.errors||{}).forEach(e=>h+=errBox(e));
+ const p=j.per_station,t=j.totals,so=j.southern_office_claims,q3=j.q3;
+ h+='<div class="cols"><div><div class="tblwrap"><table><tr><th>storing station</th><th class="n">claims</th><th class="n">cross-region</th><th class="n">rate</th><th class="n">filed at a southern office</th></tr>';
+ for(const s of ST){const v=p[s];h+='<tr><td>'+chip(s)+'</td>'+(v?'<td class="n">'+fmt(v.claims)+'</td><td class="n">'+fmt(v.cross_region)+'</td><td class="n">'+fmt(v.rate,2)+' %</td><td class="n">'+fmt(v.by_office_region.south)+'</td>':'<td colspan="4" class="meta">not read (station error above)</td>')+'</tr>';}
+ h+='<tr><td><b>all stations</b></td>'+(t?'<td class="n"><b>'+fmt(t.claims)+'</b></td><td class="n"><b>'+fmt(t.cross_region)+'</b></td><td class="n"><b>'+fmt(t.rate,2)+' %</b></td><td class="n"><b>'+fmt(so.total)+'</b></td>':'<td colspan="4" class="meta">needs every station</td>')+'</tr></table></div></div><div>';
+ if(so)h+='<div><b>Claims filed at southern offices stored outside south:</b> '+fmt(so.stored_outside_south)+' of '+fmt(so.total)+' ('+fmt(so.share_outside_south,2)+' %) — '+ST.map(s=>chip(s)+' '+fmt(so.stored_on[s])).join(' ')+'</div>';
+ if(q3)h+='<div style="margin-top:4px"><b>Q3</b> (office '+j.q3_params.office_id+', '+esc(j.q3_params.month)+'): '+fmt(q3.rows)+' rows, stored on '+ST.map(s=>chip(s)+' '+fmt(q3.stored_on[s])).join(' ')+' → <b>'+fmt(q3.stored_outside_south)+' stored outside south</b>, so Q3 must ask north and central.</div>';
+ if(j.q3_params_error)h+=errBox(j.q3_params_error);
+ h+='</div></div>';
+ $('#b-N4').innerHTML=h;
+ const pr=j.prediction;
+ if(!pr||!pr.prediction_30pct){$('#b-N4p').innerHTML=errBox(j.prediction_error||'no prediction in results/metrics.json');return;}
+ const P=pr.prediction_30pct,a=P.southern_office_claims_stored_outside_south,b=P.q3_rows_stored_outside_south;
+ $('#s-N4p').innerHTML=srcBadge(pr.source)+' <span>· results/metrics.json → N4.prediction_30pct</span>';
+ $('#b-N4p').innerHTML='<div class="meta">'+esc(P.label)+'. Model: '+esc(P.model)+'.</div>'+
+  '<div class="tblwrap"><table><tr><th></th><th class="n">measured ('+fmt(100*pr.measured_rate,2)+' %)</th><th class="n">predicted (30 %)</th></tr>'+
+  '<tr><td>southern-office claims stored outside south</td><td class="n">'+fmt(a.measured)+' ('+fmt(100*a.measured_share,2)+' %)</td><td class="n"><b>'+fmt(a.predicted)+' ('+fmt(100*a.predicted_share,2)+' %)</b></td></tr>'+
+  '<tr><td>Q3 rows stored outside south (of '+fmt(b.of_rows)+')</td><td class="n">'+fmt(b.measured)+'</td><td class="n"><b>'+fmt(b.predicted)+'</b></td></tr></table></div>'+
+  '<div class="meta">What does not change: '+esc(P.what_does_not_change)+'</div>';}
+
+// ------------------------------------------------------------------ N5
+async function loadN5(){let j;try{j=await getJ('/api/figures/n5');}catch(e){$('#b-N5').innerHTML=errBox('N5: '+e);return;}
+ if(j.error){$('#s-N5').innerHTML='<span class="badge b-meas">measured by make bench</span>';$('#b-N5').innerHTML=errBox(j.error);return;}
+ $('#s-N5').innerHTML=srcBadge(j.source)+' <span>· '+esc(j.file)+' → N5 · measured values only</span>';
+ const n=j.N5,J=n.jsonb,R=n.relational.total,G=n.gin_index_bytes,T=n.jsonb_total_with_gin,inc=n.what_each_size_includes;
+ const row=(k,lab,a,b,bold)=>'<tr><td>'+lab+'</td><td class="n">'+(bold?'<b>':'')+fmt(a)+(bold?'</b>':'')+' <span class="meta">'+mib(a)+'</span></td><td class="n">'+(b==null?'—':(bold?'<b>':'')+fmt(b)+(bold?'</b>':'')+' <span class="meta">'+mib(b)+'</span>')+'</td><td class="meta">'+esc(inc[k]||'')+'</td></tr>';
+ let h='<div class="tblwrap"><table><tr><th>bytes</th><th class="n">jsonb side</th><th class="n">relational side</th><th>what the number includes</th></tr>'+
+  row('heap','heap',J.heap,R.heap)+row('toast','TOAST',J.toast,R.toast)+row('indexes','indexes (PKs)',J.indexes,R.indexes)+row('total','<b>total</b>',J.total,R.total,true)+
+  row('gin','+ GIN <code>jsonb_ops</code> on detail ('+fmt(G.jsonb_ops)+' = '+mib(G.jsonb_ops)+')',T.jsonb_ops,null)+
+  row('gin','+ GIN <code>jsonb_path_ops</code> on detail ('+fmt(G.jsonb_path_ops)+' = '+mib(G.jsonb_path_ops)+')',T.jsonb_path_ops,null)+
+  '<tr><td>rows</td><td class="n">'+fmt(J.rows)+'</td><td class="n">'+fmt(n.relational.total.rows)+'</td><td class="meta">jsonb side: '+esc(inc.jsonb_side)+'<br>relational side: '+esc(inc.relational_side)+'</td></tr>'+
+  '<tr><td>stored jsonb values</td><td class="n">'+fmt(J.detail_bytes_sum)+' <span class="meta">avg '+fmt(J.detail_bytes_avg,1)+' B/claim</span></td><td></td><td class="meta">'+esc(inc.detail_bytes_sum)+'</td></tr>'+
+  '</table></div><div class="meta">ratio jsonb total / relational total: <b>'+n.ratio_jsonb_total_to_relational_total+'</b>. Method: '+esc(n.method)+'</div>';
+ $('#b-N5').innerHTML=h;
+ const r=n.ratio_jsonb_total_to_relational_total,ops=T.jsonb_ops/R.total-1,path=T.jsonb_path_ops/R.total-1;
+ $('#why5').innerHTML='<li>Without an index, the jsonb side is about '+Math.round((1-r)*100)+' % smaller in total. The heaps are almost the same size; the difference is the indexes: one PK on <code>claim_id</code> against five PKs, two of them composite (<code>(claim_id, part)</code> and <code>(claim_id, code)</code>) on the large child tables.</li>'+
+  '<li>Each stored JSON value repeats its key names (<code>"plate"</code>, <code>"items"</code>, <code>"code"</code>, …), which the relational rows do not.</li>'+
+  '<li>With the default GIN index (<code>jsonb_ops</code>) the jsonb side becomes '+fmt(Math.abs(ops*100),1)+' % '+(ops>0?'larger':'smaller')+' than the relational side; with <code>jsonb_path_ops</code> it is '+fmt(Math.abs(path*100),1)+' % '+(path>0?'larger':'smaller')+'. A GIN index serves containment (<code>@&gt;</code>) and path-existence searches; its size was measured, but its effect on query times was not (no GIN index exists in the deployed schema).</li>';}
+init();
+</script></body></html>
