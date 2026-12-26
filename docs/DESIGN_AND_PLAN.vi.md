@@ -179,6 +179,21 @@ machine là thay đổi.
 | `claim_motor_part`, `claim_health_item` | Derived horizontal | theo bảng subtype của chúng | FK local từ schema |
 | `plan`, `office` | Replicated đến mọi station | bản sao đầy đủ | load từ cùng một CSV, được `make check` so sánh |
 
+**Năm lựa chọn, và nhóm dùng những lựa chọn nào.** Đề bài đưa ra năm lựa chọn cho mỗi bảng. Nhóm
+dùng ba: một primary horizontal fragmentation (`policyholder`), bảy derived horizontal
+fragmentation, và hai bảng replicated (`plan`, `office`). Hai lựa chọn còn lại không được dùng:
+
+- **Vertical fragmentation** (và hybrid): không query nào chỉ cần một số cột của một bảng ở một
+  nơi khác với các cột còn lại, nên cắt theo cột sẽ thêm một phép join để ghép lại từng dòng mà
+  không được gì. Cột `jsonb` và các bảng `claim_*` giữ cùng một thông tin ở hai dạng trên cùng một
+  station; đó không phải là vertical fragmentation.
+- **Giữ ở một station:** không có bảng nào chỉ được dùng bởi một nơi. Mỗi bảng hoặc được mọi
+  station cần đến (nên được copy), hoặc thuộc về các vùng (nên được split). Cụ thể, không có gì chỉ
+  được lưu trên `central`: với vai trò station, nó chỉ giữ fragment của vùng mình; với vai trò
+  coordinator, các foreign table và view `all_<table>` của nó không chứa dòng nào. Reference
+  database có giữ toàn bộ dữ liệu chưa split, nhưng đó là công cụ để verify, nằm ngoài thiết kế
+  phân tán.
+
 Một claim được lưu cùng với policy của nó, không phải tại văn phòng nơi nó được nộp.
 `claim.office_id` ghi lại văn phòng nộp hồ sơ. Do đó một claim cross-region là một dòng có
 `office.region` khác với station đang lưu nó. Đó chính là dòng buộc Q3 phải đi qua mạng.
