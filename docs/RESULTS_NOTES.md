@@ -128,7 +128,9 @@ from the holder's `home_region`. It is stored on the holder's station.
 | Q3 (office 27, 2025-01) | 135 rows: 121 on south, 9 on north, 5 on central, so **14 outside south** |
 
 **Why this forces Q3 over the network.** Q3 asks about one southern office. If claims were stored
-at the filing office, Q3 would be local to south. They are stored with their policy, which keeps
+at the filing office, the claim rows of Q3 would all be on south (Q3 as written also joins `policy`
+and `policyholder` to print `home_region`, so the 14 cross-region rows would still need the other
+stations). They are stored with their policy, which keeps
 every FK and every claim transaction on one station. So the 14 rows on north and central can only
 be found by asking those stations. Even with 0 % cross-region claims the coordinator would have to
 ask them, because it cannot know there are none. The plan in N2 always touches all three stations.
