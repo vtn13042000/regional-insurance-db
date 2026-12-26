@@ -699,8 +699,11 @@ Một web app trên port của dashboard. Mọi trang có cùng một navigation
     **Single rows · advanced**: chỉ holder và chỉ policy (`POST /api/holder`, `/api/policy`), và
     test hook `force_fail`.
   - Mọi form có **Fill with random data** (giá trị hợp lệ, mỗi lần bấm một khác; form contract có
-    thể pin region, form claim có thể pin station của policy). Văn phòng và ngày của claim bắt đầu
-    bằng văn phòng và tháng của Q3, nên một claim khác vùng mới sẽ hiện ra trong Q3.
+    thể pin region, form claim có thể pin station của policy). Văn phòng của claim bắt đầu bằng
+    văn phòng của Q3. Ngày claim mà form đề xuất luôn nằm trong thời hạn của policy: tháng của Q3
+    (để một claim khác vùng mới hiện ra trong Q3) nếu policy bao trùm ngày đó, nếu không thì ngày
+    hôm nay, nếu không nữa thì ngày đầu của policy; form nói rõ đã chọn ngày nào. Ngày tự gõ được
+    giữ nguyên, kèm ghi chú nếu nằm ngoài thời hạn.
 - **Kết quả của một write là đường đi của record:** form → entry service (quy tắc routing, ví dụ
   `home_region = south → station south`) → station (machine, địa chỉ) và transaction của nó
   **từng statement một** (`BEGIN`, duplicate check, `nextval`, từng `INSERT` với ✓ hoặc ✗ và lỗi
@@ -720,7 +723,8 @@ Một web app trên port của dashboard. Mọi trang có cùng một navigation
   and send again". Part trùng của motor vẫn bị từ chối trước khi tới database (400).
 - **Gửi lại đúng record đó thì bị từ chối (HTTP 409).** Một claim có cùng policy, ngày, loại, số
   tiền và detail với một claim đã lưu, hoặc một contract có cùng khách hàng (họ tên, năm sinh,
-  region), plan và start date, sẽ không được ghi; câu trả lời nêu key đang có. Phép check chạy bên
+  region), plan và start date, sẽ không được ghi; câu trả lời nêu key đang có. Thứ tự các part
+  hoặc item của claim không ảnh hưởng tới phép so sánh này. Phép check chạy bên
   trong transaction của station, sau một advisory lock, nên hai lần submit cùng lúc không thể cùng
   qua. Muốn cố ý lặp lại thì gửi kèm `allow_duplicate: 1` (nút hiện ra sau lỗi 409). Chỉ trùng họ
   tên, năm sinh và region thì không phải lỗi: form liệt kê các khách hàng đang có và cho chọn dùng
@@ -730,7 +734,10 @@ Một web app trên port của dashboard. Mọi trang có cùng một navigation
   `/api/policy`, `/api/claim`, `/api/random`; `GET /api/catalog`, `/api/sample`,
   `/api/policy-info`, `/api/status`, `/api/config`, `/healthz`. HTTP 200 = đã ghi; 400/404 = không
   hợp lệ; 409 = gửi lại đúng record đó; 422 = database đã rollback; 503 = station không truy cập
-  được. Mọi write trả về `steps`, các statement của transaction đó.
+  được. Mọi write trả về `steps`, các statement của transaction đó. Body phải là một JSON object
+  (hoặc form field); JSON list hoặc string bị từ chối với 400. `/api/contract` nhận hoặc
+  `holder_id` hoặc các trường khách hàng, không nhận cả hai (400). Thiếu `start_date` hoặc
+  `claim_date` thì lấy ngày hôm nay theo UTC+7.
   ```bash
   curl -s -X POST http://<central host>:8001/api/contract -H 'Content-Type: application/json' \
     -d '{"full_name":"Trần Thị B","birth_year":1988,"home_region":"south","plan_code":"PL01","premium":4200000}'

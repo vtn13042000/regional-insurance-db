@@ -660,7 +660,7 @@ INS_PROPERTY = ("INSERT INTO claim_property (claim_id, damaged_area_m2, cause, p
 
 def add_holder(sess, mirror, data):
     name = v_text(data, "full_name")
-    year = v_int(data, "birth_year", 1900, dt.date.today().year)
+    year = v_int(data, "birth_year", 1900, clock.today().year)
     region = v_choice(data, "home_region", STATIONS)
     res = execute_write(sess, mirror, region, "policyholder",
                         lambda k: [(INS_HOLDER, [k, name, year, region])],
@@ -672,7 +672,7 @@ def add_holder(sess, mirror, data):
 def policy_fields(data):
     """plan, start, end, premium of a policy, validated (shared by add_policy and add_contract)."""
     plan = v_text(data, "plan_code", maxlen=20)
-    start = v_date(data, "start_date", default=dt.date.today().isoformat())
+    start = v_date(data, "start_date", default=clock.today().isoformat())
     d0 = dt.date.fromisoformat(start)
     try:
         default_end = d0.replace(year=d0.year + 1)
@@ -713,8 +713,26 @@ def add_policy(sess, mirror, data, guarded=False, allowed=False):
 # An advisory lock makes two simultaneous identical submits wait for each other, so the second
 # one sees the first one's row. The lock is released by COMMIT or ROLLBACK.
 LOCK_CLAIM, LOCK_CONTRACT = 7005, 7013
-DUP_CLAIM_SQL = ("SELECT claim_id FROM claim WHERE policy_id = %s AND claim_date = %s::date AND claim_type = %s "
-                 "AND amount = %s::numeric AND detail = %s::jsonb ORDER BY claim_id LIMIT 1")
+# The claim check reads the claims with the same policy, date, type and amount and compares their
+# detail in canon(): equal as documents, whatever the order of the parts or of the items.
+DUP_CLAIM_SQL = ("SELECT claim_id, detail FROM claim WHERE policy_id = %s AND claim_date = %s::date "
+                 "AND claim_type = %s AND amount = %s::numeric ORDER BY claim_id")
+
+
+def canon(v):
+    """A detail document in a form that is equal for equal content: keys sorted, numbers as
+    decimals (18000000 = 18000000.0), and lists as sorted lists (parts and items are sets: the
+    detail tables' keys are (claim_id, part) and (claim_id, code))."""
+    if isinstance(v, dict):
+        return "{" + ",".join("%s:%s" % (json.dumps(k), canon(v[k])) for k in sorted(v)) + "}"
+    if isinstance(v, list):
+        return "[" + ",".join(sorted(canon(x) for x in v)) + "]"
+    if isinstance(v, bool) or v is None:
+        return json.dumps(v)
+    if isinstance(v, (int, float, Decimal)):
+        d = Decimal(str(v))
+        return format(d.quantize(Decimal(1)) if d == d.to_integral_value() else d.normalize(), "f")
+    return json.dumps(v, ensure_ascii=False)
 DUP_CONTRACT_SQL = ("SELECT p.policy_id, h.holder_id FROM policyholder h JOIN policy p USING (holder_id) "
                     "WHERE h.full_name = %s AND h.birth_year = %s::smallint AND h.home_region = %s "
                     "AND p.plan_code = %s AND p.start_date = %s::date ORDER BY p.policy_id LIMIT 1")
@@ -726,23 +744,28 @@ def allow_duplicate(data):
     return str(data.get("allow_duplicate", "")).lower() in ("1", "true", "on", "yes")
 
 
-def guard(cfg, svc, lock, check, describe, allow):
+def guard(cfg, svc, lock, check, describe, allow, match=None, how=""):
     """pre(conn) for execute_write: take the lock, run the check; a row found -> HTTP 409.
     lock = (class, key expression sql, params); check = (sql, params);
-    describe(row) -> (message, duplicate_of dict)."""
+    describe(row) -> (message, duplicate_of dict). match(row), if given, decides which of the
+    rows the check returns is the same record (how: a few words about it for the trace)."""
     def pre(conn):
         if allow:
             return [{"sql": "-- duplicate check skipped: allow_duplicate = 1 (a deliberate repeat)", "outcome": "ok"}]
         lock_sql = "SELECT pg_advisory_xact_lock(%d, %s)" % (lock[0], lock[1])
         conn.execute(lock_sql, lock[2])
-        row = conn.execute(check[0], check[1]).fetchone()
+        rows = conn.execute(check[0], check[1]).fetchall()
+        same = [r for r in rows if match is None or match(r)]
         steps = [{"sql": _show(lock_sql, lock[2]), "outcome": "ok",
                   "note": "one submit of this record at a time"},
-                 {"sql": _show(check[0], check[1]), "outcome": "ok", "result": "0 rows: no identical record"}]
-        if row is None:
+                 {"sql": _show(check[0], check[1]), "outcome": "ok",
+                  "result": "%d row%s%s: no identical record" % (len(rows), "" if len(rows) == 1 else "s", how)}]
+        if not same:
             return steps
+        row = same[0]
         message, dup = describe(row)
-        steps[1].update(outcome="failed", result="1 row", error=message, by="entry service")
+        steps[1].update(outcome="failed", result="%d row%s%s: identical" % (len(rows), "" if len(rows) == 1 else "s", how),
+                        error=message, by="entry service")
         raise EntryError(message + " Nothing was written. If the repeat is intended, send it again with "
                          "allow_duplicate = 1.", 409, duplicate_of=dup,
                          steps=[{"sql": "BEGIN", "outcome": "ok"}] + steps +
@@ -770,7 +793,21 @@ def add_contract(sess, mirror, data):
     """
     allow = allow_duplicate(data)
     if data.get("holder_id") not in (None, ""):
-        res = add_policy(sess, mirror, data, guarded=not allow, allowed=allow)
+        both = [k for k in ("full_name", "birth_year", "home_region") if data.get(k) not in (None, "")]
+        if both:
+            raise EntryError("Give either holder_id (a contract for an existing customer) or the customer "
+                             "fields full_name, birth_year, home_region (a new customer), not both: got "
+                             "holder_id and %s. Nothing was written." % ", ".join(both))
+        try:
+            res = add_policy(sess, mirror, data, guarded=not allow, allowed=allow)
+        except EntryError as e:
+            # the trace needs the routing decision for a refused or rolled-back write too
+            e.info["customer"] = "existing"
+            if e.info.get("station"):
+                e.info["routing"] = {"by": "holder_id", "value": data.get("holder_id"),
+                                     "rule": "holder %s is stored on %s (asked each station) -> station %s"
+                                             % (data.get("holder_id"), e.info["station"], e.info["station"])}
+            raise
         res.update({"customer": "existing", "policy_id": res["key"],
                     "routing": {"by": "holder_id", "value": res["holder_id"],
                                 "rule": "holder %d is stored on %s (asked each station) -> station %s"
@@ -779,7 +816,7 @@ def add_contract(sess, mirror, data):
                     "transaction": "one local transaction on %s: 1 row" % res["station"]})
         return res
     name = v_text(data, "full_name")
-    year = v_int(data, "birth_year", 1900, dt.date.today().year)
+    year = v_int(data, "birth_year", 1900, clock.today().year)
     region = v_choice(data, "home_region", STATIONS)
     plan, start, end, premium = policy_fields(data)
     routing = {"by": "home_region", "value": region,
@@ -844,7 +881,7 @@ def claim_ops(key, f, force_fail=False):
 def parse_claim(data, ctype):
     f = {"policy_id": v_int(data, "policy_id", 1, 2 ** 31 - 1),
          "office_id": v_int(data, "office_id", 1, 2 ** 31 - 1),
-         "claim_date": v_date(data, "claim_date", default=dt.date.today().isoformat()),
+         "claim_date": v_date(data, "claim_date", default=clock.today().isoformat()),
          "claim_type": ctype,
          "status": v_choice(data, "status", STATUSES, required=False) or "pending"}
     f["detail"], f["rel"] = claim_detail(data, f["claim_type"])
@@ -894,14 +931,15 @@ def add_claim(sess, mirror, data, owner=None, guarded=True):
     pre = None
     if guarded:
         pre = guard(sess.cfg, svc, (LOCK_CLAIM, "%s::int", [f["policy_id"]]),
-                    (DUP_CLAIM_SQL, [f["policy_id"], f["claim_date"], f["claim_type"], f["amount"],
-                                     json.dumps(f["detail"], ensure_ascii=False)]),
+                    (DUP_CLAIM_SQL, [f["policy_id"], f["claim_date"], f["claim_type"], f["amount"]]),
                     lambda r: ("An identical claim already exists: claim %d on %s (same policy %d, claim date %s, "
                                "type %s, amount %s and detail)."
                                % (r[0], where_text(sess.cfg, svc), f["policy_id"], f["claim_date"],
                                   f["claim_type"], f["amount"]),
                                {"table": "claim", "key": r[0]}),
-                    allow_duplicate(data))
+                    allow_duplicate(data),
+                    match=lambda r, want=canon(f["detail"]): canon(r[1]) == want,
+                    how=", detail compared whatever the order of its parts or items")
     try:
         res = execute_write(sess, mirror, svc, "claim", build, lambda k: "claim %d" % k, pre=pre)
     except EntryError as e:
@@ -927,14 +965,21 @@ def add_claim(sess, mirror, data, owner=None, guarded=True):
     return res
 
 
+POLICY_INFO = ("SELECT h.home_region, pl.line, p.start_date, p.end_date FROM policy p "
+               "JOIN policyholder h USING (holder_id) JOIN plan pl USING (plan_code) WHERE p.policy_id = %s")
+
+
 def policy_info(sess, policy_id):
-    """Owner station and plan line of a policy (the form uses it to pick the claim type)."""
+    """Owner station, plan line and period of a policy (the form uses it to pick the claim type
+    and a claim date inside the policy's period)."""
     pid = v_int({"policy_id": policy_id}, "policy_id", 1, 2 ** 31 - 1)
-    svc, row = find_owner(sess, CLAIM_PARENT, pid)
+    svc, row = find_owner(sess, POLICY_INFO, pid)
     if svc is None:
         raise EntryError("policy %d does not exist on any station" % pid, 404)
     res = where(sess.cfg, svc)
-    res.update({"policy_id": pid, "holder_region": row[0], "plan_line": row[1]})
+    res.update({"policy_id": pid, "holder_region": row[0], "plan_line": row[1],
+                "start_date": row[2].isoformat() if row[2] else None,
+                "end_date": row[3].isoformat() if row[3] else None, "today": clock.today().isoformat()})
     return res
 
 

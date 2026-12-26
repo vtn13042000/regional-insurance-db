@@ -163,7 +163,7 @@ details.r>summary b{color:var(--ink);font-size:13px}
 <label for="c-plan">Gói · Plan</label><select id="c-plan" name="plan_code" class="plans"></select>
 <div class="row"><div><label for="c-sd">Start date</label><input id="c-sd" name="start_date" type="date"></div><div><label for="c-ed">End date (default: +1 year)</label><input id="c-ed" name="end_date" type="date"></div></div>
 <label for="c-prem">Phí · Premium (VND)</label><input id="c-prem" name="premium" value="5000000" required inputmode="numeric" autocomplete="off">
-<div class="ex"><b>Example</b> all-or-nothing: <button type="button" class="ghost small" id="c-badplan">use plan code PL99, which does not exist</button> the policy insert fails in the database, so the customer row is rolled back too.</div>
+<div class="ex"><b>Example</b> all-or-nothing: <button type="button" class="ghost small" id="c-badplan">use plan code PL99, which does not exist</button> the policy insert fails in the database. For a new customer the customer row is rolled back with it; for an existing customer nothing is added.</div>
 <div class="match" id="c-match" role="alert" hidden></div>
 <div class="actions"><button>Save contract</button><span class="last" role="status"></span></div></form></div>
 
@@ -178,8 +178,9 @@ details.r>summary b{color:var(--ink);font-size:13px}
 <div style="flex:0 0 auto;align-self:flex-end"><button type="button" class="ghost" id="pickpol">Pick a random policy only</button></div></div>
 <p class="hint" id="polinfo">Save a contract and its policy ID is filled in here, or pick a random policy on the station chosen above.</p>
 <label for="f-off">Văn phòng nộp · Filing office</label><select id="f-off" name="office_id" class="offices"></select>
-<div class="row"><div><label for="f-cd">Ngày · Claim date</label><input id="f-cd" name="claim_date" type="date"></div>
+<div class="row"><div><label for="f-cd">Ngày · Claim date</label><input id="f-cd" name="claim_date" type="date" aria-describedby="cd-hint"></div>
 <div><label for="f-st">Status</label><select id="f-st" name="status"><option>pending</option><option>approved</option><option>rejected</option></select></div></div>
+<p class="hint" id="cd-hint"></p>
 <div class="row"><div><label for="ctype">Loại · Claim type (= the policy's plan line)</label><select name="claim_type" id="ctype"><option>motor</option><option>health</option><option>property</option></select></div>
 <div><label for="f-amt">Số tiền · Amount (health: blank = sum of items)</label><input id="f-amt" name="amount" value="12000000" inputmode="numeric" autocomplete="off"></div></div>
 <div class="typef" data-type="motor" role="group" aria-label="Motor claim details"><div class="row"><div><label for="f-plate">plate</label><input id="f-plate" name="plate" value="51F-123.45" autocomplete="off"></div>
@@ -192,7 +193,7 @@ DRUG:4500000</textarea></div>
 <div class="typef" data-type="property" role="group" aria-label="Property claim details"><div class="row"><div><label for="f-area">damaged_area_m2</label><input id="f-area" name="damaged_area_m2" value="35.5" autocomplete="off"></div>
 <div><label for="f-photos">photos_count</label><input id="f-photos" name="photos_count" type="number" value="8"></div></div>
 <label for="f-cause">cause</label><select id="f-cause" name="cause"><option>flood</option><option>fire</option><option>storm</option><option>theft</option></select></div>
-<div class="ex"><b>Example</b> one transaction: <button type="button" class="ghost small" id="ex-dup">health claim with the item code DRUG twice</button> the header, the <code>claim_health</code> row and the first items are inserted, then the detail table's primary key refuses the second DRUG: everything is rolled back.</div>
+<div class="ex"><b>Example</b> one transaction: <button type="button" class="ghost small" id="ex-dup">health claim with the item code DRUG twice</button> on a health policy of the station picked above: the header, the <code>claim_health</code> row and the first items are inserted, then the detail table's primary key refuses the second DRUG: everything is rolled back.</div>
 <p class="hook" id="hooknote" hidden>Test hook armed in “Single rows · advanced”: this claim is sent with <code>force_fail = 1</code>.</p>
 <div class="actions"><button>File claim</button><span class="last" role="status"></span></div></form></div>
 
@@ -345,7 +346,9 @@ function show(r,what,o,next){const j=r.j,ok=!!j.ok,e=$('#out .empty');if(e)e.rem
  /* "Find it": the rows of this record, looked up directly on each database */
  const items=[];
  if(what==='contract'){const k=j.keys||{};const hid=j.holder_id||k.policyholder,pid=j.policy_id||k.policy;
-  if(hid&&j.customer!=='existing')items.push({table:'policyholder',key:hid,label:'customer (policyholder) '+hid});if(pid)items.push({table:'policy',key:pid,label:'policy '+pid});}
+  if(hid&&j.customer!=='existing')items.push({table:'policyholder',key:hid,label:'customer (policyholder) '+hid});if(pid)items.push({table:'policy',key:pid,label:'policy '+pid});
+  /* a rolled-back contract for an existing customer: the only key the transaction used is the policy's */
+  if(!items.length&&j.customer==='existing'&&j.key)items.push({table:'policy',key:j.key,label:'policy '+j.key});}
  else if(what!=='random'&&j.key&&(ok||r.status===422))items.push({table:{holder:'policyholder',policy:'policy',claim:'claim'}[what],key:j.key,label:what+' '+j.key});
  if(r.status===409&&j.duplicate_of){items.length=0;items.push({table:j.duplicate_of.table,key:j.duplicate_of.key,label:'the existing '+j.duplicate_of.table+' '+j.duplicate_of.key});}
  if(items.length&&(ok||r.status===422||r.status===409))RIDB.find(d.querySelector('.fi'),items,{owner:j.station,note:ok?'the row is on exactly one station: its own':r.status===409?'the record that is already stored':'after the rollback: look for the key the transaction used'});
@@ -408,9 +411,24 @@ document.querySelectorAll('form').forEach(f=>f.addEventListener('submit',async e
  send(f,what,o);}));
 function types(){const t=$('#ctype').value;document.querySelectorAll('.typef').forEach(x=>x.style.display=x.dataset.type===t?'':'none');}
 $('#ctype').addEventListener('change',types);types();
+/* The claim date the form proposes is inside the policy's period: the Q3 month's day if the policy
+   covers it (so a cross-region claim shows up in Q3), else today (UTC+7), else the policy's first
+   day. A date the user typed is kept; if it is outside the period the form says so. */
+let POLICY=null,Q3DATE='',CD_USER=false;
+const inPeriod=d=>!!POLICY&&(!POLICY.start_date||d>=POLICY.start_date)&&(!POLICY.end_date||d<=POLICY.end_date);
+function claimDate(){const el=$('#f-cd'),h=$('#cd-hint');if(!POLICY||!POLICY.start_date){h.className='hint';h.textContent='';return;}
+ const per='the period of policy '+POLICY.policy_id+', '+POLICY.start_date+' to '+POLICY.end_date;
+ if(!CD_USER){const want=[Q3DATE,POLICY.today,POLICY.start_date].find(d=>d&&inPeriod(d))||POLICY.start_date;
+  if(el.value!==want)el.value=want;h.className='hint';
+  h.textContent=want===Q3DATE?'Claim date '+want+' (the Q3 month) is inside '+per+'.':'Claim date set to '+want+', inside '+per+(Q3DATE?'; the usual default '+Q3DATE+' is outside it.':'.');}
+ else if(el.value&&!inPeriod(el.value)){h.className='hint warn';h.textContent='This date is outside '+per+'. The claim is still accepted: nothing in the schema forbids it.';}
+ else{h.className='hint';h.textContent=el.value?'Inside '+per+'.':'';}}
+$('#f-cd').addEventListener('input',()=>{CD_USER=true;claimDate();});
+function rDateIn(){const a=Date.parse(POLICY.start_date),t=Date.parse(POLICY.today),b=Math.max(a,Math.min(Date.parse(POLICY.end_date||POLICY.today),t));
+ return new Date(a+Math.floor(Math.random()*(Math.round((b-a)/86400000)+1))*86400000).toISOString().slice(0,10);}
 async function polinfo(){const v=$('#polid').value,p=$('#polinfo');p.className='hint';if(!v){p.textContent='';return;}
  const r=await call('policy-info?policy_id='+encodeURIComponent(v)),j=r.j;if($('#polid').value!==v)return;
- if(j.plan_line){$('#ctype').value=j.plan_line;types();
+ if(j.plan_line){if(!POLICY||POLICY.policy_id!==j.policy_id)CD_USER=false;POLICY=j;claimDate();$('#ctype').value=j.plan_line;types();
   p.textContent='Policy '+j.policy_id+': '+j.plan_line+' plan, on '+j.station+' (machine '+j.machine+', '+j.address+'), holder region '+j.holder_region+'. The claim will be stored on '+j.station+'.';}
  else{p.className='hint warn';p.textContent=j.error;}}
 $('#polid').addEventListener('change',polinfo);
@@ -441,7 +459,8 @@ $('#rnd-contract').onclick=async()=>{const pin=$('#c-pin').value;$('#c-match').h
  else{$('#c-name').value=rName();$('#c-by').value=RND.int(1950,2005);$('#c-reg').value=pin||RND.pick(REG3);hints();}
  rPolicyFields($('#c-plan'),$('#c-sd'),$('#c-ed'),$('#c-prem'));};
 $('#rnd-claim').onclick=async()=>{const pol=await pickPolicy();if(!pol)return;const t=$('#ctype').value;
- rOption($('#f-off'));$('#f-cd').value=RND.day(-RND.int(0,600));rOption($('#f-st'));
+ rOption($('#f-off'));rOption($('#f-st'));
+ if(POLICY&&POLICY.start_date){$('#f-cd').value=rDateIn();CD_USER=true;claimDate();}   /* a random day of the policy's period, not after today */
  if(t==='motor'){$('#f-plate').value=RND.pick(['29A','30F','43A','51F','59C','60A','70A','92B'])+'-'+RND.int(100,999)+'.'+RND.int(10,99);rOption($('#f-dmg'));
   $('#f-garage').value=RND.pick(GARAGE);$('#f-parts').value=RND.some(PARTS,RND.int(1,3)).join(',');$('#f-amt').value=String(RND.int(10,900)*100000);}
  else if(t==='health'){$('#f-hosp').value=RND.pick(HOSP);$('#f-days').value=RND.int(0,20);
@@ -456,8 +475,8 @@ $('#rnd-policy').onclick=async()=>{const st=RND.pick(REG3),r=await call('sample?
 $('#rnd-random').onclick=()=>{$('#f-n').value=RND.int(5,50);};
 $('#f-fail').addEventListener('change',()=>{$('#hooknote').hidden=!$('#f-fail').checked;});
 /* example with real input: a health claim whose items repeat a code */
-$('#ex-dup').onclick=async()=>{const r=await call('sample?station=north&table=policy&line=health');service(r);
- if(!r.j.key){show(r,'pick a north health policy',{});return;}
+$('#ex-dup').onclick=async()=>{const st=$('#cl-st').value||RND.pick(REG3),r=await call('sample?station='+st+'&table=policy&line=health');service(r);
+ if(!r.j.key){show(r,'pick a health policy on '+st,{});return;}
  $('#polid').value=r.j.key;await polinfo();$('#ctype').value='health';types();$('#f-amt').value='';
  $('#f-items').value='SURG:18000000\nDRUG:4500000\nDRUG:1200000';$('#f-items').focus();};
 /* contract: new or existing customer */
@@ -493,7 +512,7 @@ document.addEventListener('ridb:state',e=>{const j=e.detail;DOWN=j.order.filter(
 
 /* ---- entry service state, reference mirror queue, catalogs ---- */
 async function init(){const c=await call('config');if(!service(c)||!c.j.stations)return;
- if(c.j.q3&&!$('#f-cd').value)$('#f-cd').value=c.j.q3.month+'-15';
+ if(c.j.q3){Q3DATE=c.j.q3.month+'-15';if(!$('#f-cd').value)$('#f-cd').value=Q3DATE;claimDate();}
  const k=await call('catalog');if(!service(k))return;
  if(k.j.plans)document.querySelectorAll('.plans').forEach(s=>s.innerHTML=k.j.plans.map(p=>'<option value="'+esc(p[0])+'">'+esc(p[0])+' · '+esc(p[1])+' ('+esc(p[2])+')</option>').join(''));
  if(k.j.offices)$('.offices').innerHTML=k.j.offices.map(o=>'<option value="'+esc(o[0])+'"'+(c.j.q3&&o[0]==c.j.q3.office_id?' selected':'')+'>'+esc(o[0])+' · '+esc(o[1])+' ('+esc(o[2])+')</option>').join('');

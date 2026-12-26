@@ -703,8 +703,11 @@ entry service on port 8001 stays a separate service with the same JSON API and i
     **Single rows · advanced**: holder only and policy only (`POST /api/holder`, `/api/policy`),
     and the `force_fail` test hook.
   - Every form has **Fill with random data** (valid values, different on each press; the contract
-    form can pin the region, the claim form the station of the policy). The claim office and date
-    start with the Q3 office and month, so a new cross-region claim shows up in Q3.
+    form can pin the region, the claim form the station of the policy). The claim office starts
+    with the Q3 office. The claim date the form proposes is always inside the policy's period: the
+    Q3 month (so a new cross-region claim shows up in Q3) when the policy covers it, otherwise
+    today's date, otherwise the policy's first day; the form says which. A date typed by hand is
+    kept, with a note if it is outside the period.
 - **The result of a write is the path of the record:** form → entry service (the routing rule,
   e.g. `home_region = south → station south`) → the station (machine, address) and its
   transaction **statement by statement** (`BEGIN`, the duplicate check, `nextval`, each `INSERT`
@@ -726,6 +729,7 @@ entry service on port 8001 stays a separate service with the same JSON API and i
 - **The same record again is refused (HTTP 409).** A claim with the same policy, date, type,
   amount and detail as one already stored, or a contract with the same customer (name, birth
   year, region), plan and start date, is not written; the answer names the existing key. The
+  order of a claim's parts or items does not matter for this comparison. The
   check runs inside the station's transaction behind an advisory lock, so two simultaneous
   submits cannot both pass. A deliberate repeat is sent with `allow_duplicate: 1` (a button shown
   after the 409). The same name, birth year and region alone is not an error: the form lists the
@@ -735,7 +739,10 @@ entry service on port 8001 stays a separate service with the same JSON API and i
   `/api/policy`, `/api/claim`, `/api/random`; `GET /api/catalog`, `/api/sample`,
   `/api/policy-info`, `/api/status`, `/api/config`, `/healthz`. HTTP 200 = written; 400/404 =
   invalid; 409 = the same record again; 422 = rolled back by the database; 503 = station
-  unreachable. Every write answers with `steps`, the statements of its transaction.
+  unreachable. Every write answers with `steps`, the statements of its transaction. The body
+  must be a JSON object (or form fields); a JSON list or string is refused with 400.
+  `/api/contract` takes either `holder_id` or the customer fields, not both (400). A missing
+  `start_date` or `claim_date` is today's date in UTC+7.
   ```bash
   curl -s -X POST http://<central host>:8001/api/contract -H 'Content-Type: application/json' \
     -d '{"full_name":"Trần Thị B","birth_year":1988,"home_region":"south","plan_code":"PL01","premium":4200000}'

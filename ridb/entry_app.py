@@ -43,9 +43,24 @@ LOCK_RANDOM = threading.Lock()
 PAGE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry_page.html")
 
 
+class BadBody(Exception):
+    """The request body is JSON but not an object."""
+
+
+@app.errorhandler(BadBody)
+def bad_body(e):
+    return jsonify({"ok": False, "error": str(e)}), 400
+
+
 def body():
     if request.is_json:
-        return request.get_json(silent=True) or {}
+        data = request.get_json(silent=True)
+        if data is None:
+            return {}
+        if not isinstance(data, dict):
+            raise BadBody("The request body must be a JSON object such as {\"full_name\": ...}, got a JSON %s. "
+                          "Nothing was written." % ("list" if isinstance(data, list) else type(data).__name__))
+        return data
     data = {}
     for k in request.values:
         vals = request.values.getlist(k)

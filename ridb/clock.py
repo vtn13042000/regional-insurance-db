@@ -17,6 +17,11 @@ def stamp(t=None):
     return d.strftime("%Y-%m-%d %H:%M:%S")
 
 
+def today():
+    """Today's date in UTC+7 (the default for a missing start or claim date)."""
+    return datetime.datetime.now(_TZ).date()
+
+
 def day_of(iso_utc):
     """The UTC+7 date of a stored 'YYYY-MM-DDTHH:MM:SSZ' stamp (the files in results/ use UTC)."""
     try:

@@ -42,7 +42,8 @@ D7 and D8 can also be done by hand in the browser, on New contract (`http://<A>:
 "Single rows · advanced": "Holder only" with region `south` → the result's **Next: add a policy for
 holder N →** → "Policy only" → **Next: file a claim on policy N →** → the Claim form. For the
 cross-region claim use the Claim tab: "policy stored on" `north`, "Pick a random policy only",
-office 27, date in 2025-01. For D8 `make stop STATION=south`, try the same holder form (red result,
+office 27, date in 2025-01 (the form proposes a date inside the policy's period and says which;
+type 2025-01-15 if it proposed another one, so that the claim falls in the Q3 month). For D8 `make stop STATION=south`, try the same holder form (red result,
 HTTP 503, the path stops at the station, nothing written), `make query Q=1` (works), `make query
 Q=2` (fails), `make start STATION=south`, `make query Q=2` (works).
 

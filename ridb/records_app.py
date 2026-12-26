@@ -150,8 +150,10 @@ def read(svc, statements):
     out = where(svc)
     t0 = time.time()
     conn = None
+    out["connected"] = False
     try:
         conn = connect(svc)
+        out["connected"] = True
         for name, sql, params in statements:
             cur = conn.execute(sql, params)
             out[name] = {"columns": [d.name for d in cur.description],
@@ -160,7 +162,8 @@ def read(svc, statements):
         out["ok"] = True
     except psycopg.Error as e:
         out["ok"] = False
-        out["error"] = "%s (machine %s, %s) did not answer: %s" % (svc, out["machine"], out["address"], short(e))
+        out["error"] = ("%s (machine %s, %s) %s: %s" % (svc, out["machine"], out["address"],
+                        "answered, but the statement failed" if out["connected"] else "did not answer", short(e)))
     finally:
         if conn is not None:
             try:
@@ -432,6 +435,12 @@ def api_find():
     out.update({"on": on, "table": table, "key_column": keycol, "key": key, "how": how})
     if not a["ok"]:
         out["error"] = a["error"]
+        if on == "central-view" and a["connected"]:
+            # central is up: what failed is its read of another station through postgres_fdw
+            out["failed"] = "central's read of a station"
+            out["error"] = ("central (machine %s, %s) answered, but it could not read every station through "
+                            "postgres_fdw: %s. A query through central needs all three stations; look on each "
+                            "station directly instead." % (a["machine"], a["address"], a["error"].split(": ", 1)[-1]))
         return jsonify(out), 503
     out.update({"columns": a["rows"]["columns"], "rows": a["rows"]["rows"], "row_count": len(a["rows"]["rows"]),
                 "sql": a["rows"]["sql"]})

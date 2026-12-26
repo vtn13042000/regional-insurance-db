@@ -344,7 +344,7 @@ BODY_JS = """
    return fetch(base+'/api/records/find?table='+encodeURIComponent(it.table)+'&key='+encodeURIComponent(it.key)+'&on='+encodeURIComponent(on),{cache:'no-store'})
     .then(function(r){return r.json();}).then(function(j){
      var w='<div class="w">'+(on==='central-view'?'<b>through central</b>':'')+(j.station?chip(j.station)+' machine '+esc(j.machine)+' · '+esc(j.address):esc(on))+(o.owner&&o.owner===on?' <b>· the owning station</b>':'')+'</div>';
-     if(!j.ok){c.className='find-c err';c.innerHTML=w+'<div class="n">✕ no answer</div><div>'+esc(j.error)+'</div>';return;}
+     if(!j.ok){c.className='find-c err';c.innerHTML=w+'<div class="n">✕ '+esc(j.failed?j.failed+' failed':'no answer')+'</div><div>'+esc(j.error)+'</div>';return;}
      var n=j.row_count,hit=n>0;c.className='find-c'+(hit?' hit':'');
      var b=w+'<div class="n">'+(hit?'✓ '+n+' row'+(n>1?'s':'')+(on==='central-view'?' · stored_on = '+esc((j.stored_on||[]).join(', ')):on==='reference'?' in the reference copy':' · it is stored here'):'0 rows · not on '+esc(on==='central-view'?'any station':on))+'</div><code>'+esc(j.sql)+'</code>';
      if(hit){b+='<dl>'+j.columns.map(function(col,i){return '<dt>'+esc(col)+'</dt><dd>'+esc(j.rows[0][i])+'</dd>';}).join('')+'</dl>';}
