@@ -10,7 +10,7 @@
 header{padding:10px 16px;background:#1d2330;color:#fff;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
 header h1{font-size:17px;margin:0}header a{color:#9cc0ff}header .here{color:#fff;font-weight:600;text-decoration:none;border-bottom:2px solid #9cc0ff}
 header .note{font-size:12px;color:#c7cbd4}
-.wrap{padding:12px 16px;display:grid;gap:12px;max-width:1880px}
+.wrap{padding:12px 16px;display:grid;gap:12px;max-width:1880px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
 .card h3{margin:0 0 8px;font-size:15px}
 .ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end}
@@ -60,6 +60,19 @@ svg .click{cursor:pointer}
 details summary{cursor:pointer;color:#1d4ed8}
 pre.sqlt{white-space:pre-wrap;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f6;padding:8px;border-radius:6px;margin:6px 0 0}
 #running{font-size:13px;color:var(--warn);font-weight:600}
+.rs{border:1px solid var(--line);border-left:7px solid;border-radius:6px;margin-top:8px;background:#fff;min-width:0}
+.rs>summary{padding:6px 10px;cursor:pointer;color:var(--ink);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.rs>summary::before{content:'▸';color:#667085}.rs[open]>summary::before{content:'▾'}
+.rs>summary::-webkit-details-marker{display:none}
+.rs .body{padding:2px 10px 10px;min-width:0}
+.rs .tblwrap{max-height:380px}
+.rs td{font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.rs th .ty{display:block;font-weight:400;font-size:11px;color:#98a2b3}
+.rs td .nul{color:#98a2b3;font-style:italic}.rs td .cut{color:#9a5b00}
+.rs pre.sqlt{margin:4px 0}
+.b-warn{background:#fff6e5;color:var(--warn);border:1px solid #e3b35b}
+.rawbtn{font-size:13px;padding:3px 12px;margin-left:8px}
+.morebtn{font-size:12px;padding:2px 10px;margin-left:8px;background:#475467}
 </style></head><body>
 <header><h1>Query · Q1–Q5 · retrieval graph</h1>
 <nav><a href="/">dashboard</a> · <a class="here" href="/query">query</a> · <a id="entrylink" href="#">entry UI</a></nav>
@@ -80,7 +93,7 @@ pre.sqlt{white-space:pre-wrap;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Co
 <div class="card" id="c-graph" style="display:none"><h3>Retrieval graph: where the rows come from</h3>
  <div id="gtop" class="head"></div>
  <div id="gwrap"><svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg></div>
- <div class="meta">Click a station or an edge for the full scan details (Remote SQL, pushed-down WHERE). Round trips: postgres_fdw sends DECLARE, one FETCH per <span id="fs"></span> rows, CLOSE per scan, plus START TRANSACTION and COMMIT per server (T3's estimate, connection setup not counted).</div>
+ <div class="meta">Click a station or an edge for the full scan details (Remote SQL, pushed-down WHERE). Round trips: postgres_fdw sends DECLARE, one FETCH per <span id="fs"></span> rows, CLOSE per scan, plus START TRANSACTION and COMMIT per server (the same estimate as <code>make bench</code>, <code>queries.plan_summary</code>; connection setup not counted).</div>
  <div id="detail"></div></div>
 
 <div class="card" id="c-plan" style="display:none"><h3>Plan tree</h3>
@@ -88,6 +101,9 @@ pre.sqlt{white-space:pre-wrap;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Co
  <div class="tree" id="tree"></div></div>
 
 <div class="card" id="c-sql" style="display:none"><details><summary>SQL sent to the station (rendered from sql/queries/q<span id="sqln"></span>.sql)</summary><pre class="sqlt" id="sql"></pre></details></div>
+
+<div class="card" id="c-raw" style="display:none"><h3>Raw rows received from each database</h3>
+ <div class="meta" id="rawtop"></div><div id="raw"></div></div>
 </div>
 <script>
 'use strict';
@@ -143,7 +159,7 @@ async function go(){
 // ------------------------------------------------------------------ result
 function render(j){
  $('#c-result').style.display='';
- if(!j.stations){$('#result').innerHTML='<div class="err">'+esc(j.error||'error')+'</div>';['#c-graph','#c-plan','#c-sql'].forEach(s=>$(s).style.display='none');return;}
+ if(!j.stations){$('#result').innerHTML='<div class="err">'+esc(j.error||'error')+'</div>';['#c-graph','#c-plan','#c-sql','#c-raw'].forEach(s=>$(s).style.display='none');return;}
  let h='<div class="head"><b>Q'+j.q+' on '+esc(j.on_where)+'</b><span class="meta">'+esc(j.mode)+'</span></div>';
  if(j.params)h+='<div class="meta">parameters: office '+j.params.office_id+' ('+esc(j.params.office_name)+'), month '+esc(j.params.month)+' — '+j.params.claims+' claims, '+j.params.cross_region_claims+' cross-region ['+esc(j.params.chosen_by)+']</div>';
  if(j.error)h+='<div class="err">'+esc(j.error)+'</div>';
@@ -151,7 +167,7 @@ function render(j){
   h+='<div class="head" style="margin-top:6px"><span class="badge b-mute">'+fmt(j.row_count)+' rows in '+j.ms.toFixed(1)+' ms</span>';
   if(c)h+='<span class="badge '+(c.status==='IDENTICAL'?'b-ok':'b-bad')+'">reference: '+esc(c.text||c.error||c.status)+'</span>';
   if(j.cross_region_rows!=null)h+='<span class="meta">cross-region rows: '+j.cross_region_rows+'</span>';
-  h+='<span class="meta">page total '+(j.total_ms/1000).toFixed(2)+' s (query, plan, reference, storing stations)</span></div>';
+  h+='<span class="meta">page total '+(j.total_ms/1000).toFixed(2)+' s (query, plan, reference, storing stations, delay probe)</span></div>';
   if(c&&c.missing_by_storing_station)h+='<div class="err">'+fmt(c.missing)+' reference rows are missing from the answer of '+esc(j.on)+'. They are stored on: '+Object.entries(c.missing_by_storing_station).map(([s,v])=>'<span class="chip" style="background:'+col(s)+'">'+esc(s)+' '+fmt(v)+'</span>').join(' ')+(j.on!=='central'?' — '+esc(j.on)+' alone cannot see them; the coordinator (central) reads every station.':'')+'</div>';
   if(c&&c.status==='DIFFERENT'&&c.missing_examples.length)h+='<div class="meta">missing from '+esc(j.on)+' (first '+c.missing_examples.length+'): '+c.missing_examples.map(r=>esc('('+r.join(', ')+')')).join(' · ')+'</div>';
   h+=byStation(j);
@@ -164,6 +180,7 @@ function render(j){
  $('#result').innerHTML=h;
  $('#c-graph').style.display='';drawGraph(j);
  $('#c-plan').style.display='';drawTree(j);
+ drawRaw(j);
  if(j.sql){$('#c-sql').style.display='';$('#sql').textContent=j.sql+';';$('#sqln').textContent=j.q;}else $('#c-sql').style.display='none';}
 function byStation(j){
  if(j.rows_by_storing_station){const b=j.rows_by_storing_station;
@@ -180,9 +197,11 @@ function scanLine(n){const sc=n.scans;if(!sc.length)return '';
  const fo=sc.filter(x=>x.kind==='foreign'),lo=sc.filter(x=>x.kind==='local');const parts=[];
  if(fo.length)parts.push('Foreign Scan ×'+fo.length+': '+[...new Set(fo.map(x=>x.relation))].join(', '));
  if(lo.length)parts.push('local '+lo.map(x=>x.type+' '+x.relation).join(', '));return parts.join(' · ');}
-function whereLine(n){const fo=n.scans.filter(x=>x.kind==='foreign');const w=[...new Set(fo.filter(x=>x.pushed_down_where).map(x=>x.pushed_down_where))];
- if(fo.some(x=>!x.pushed_down_where))w.push('(none: whole table)');
- if(!w.length)return '';return 'pushed-down WHERE: '+w[0]+(w.length>1?'  (+'+(w.length-1)+' more, click)':'');}
+function whereLine(n){const fo=n.scans.filter(x=>x.kind==='foreign');if(!fo.length)return '';
+ const whole=[...new Set(fo.filter(x=>!x.pushed_down_where).map(x=>x.relation))];
+ const wh=[...new Set(fo.filter(x=>x.pushed_down_where).map(x=>x.relation+' WHERE '+x.pushed_down_where))];
+ const parts=[];if(whole.length)parts.push('whole table: '+whole.join(', '));
+ return 'pushed down to '+n.station+': '+parts.concat(wh).join(' · ');}
 function drawGraph(j){
  const svg=$('#graph');const st=j.stations,on=j.on,onM=stMachine(on);
  const W=Math.max(1080,Math.min(1840,$('#gwrap').clientWidth-2));
@@ -212,7 +231,7 @@ function drawGraph(j){
   out+=T(tx,top+19,s,{w:700,fs:15,fill:down?RED:(act?col(s):'#475467')})+T(tx+nw,top+19,cut('machine '+n.machine+' · '+n.address+' · '+status+(n.ping_ms!=null&&n.up?' · ping '+n.ping_ms+' ms':''),chars(tw-nw)),{fill:down?RED:'#475467',w:down?700:400});
   let l2='',l3='',l4='';
   if(down){l2='unreachable: '+(n.error||'');l3=act?'the plan needs it, so the query cannot answer':'';}
-  else if(isRef){l2='centralized copy of all data: the page runs the same SQL here for the IDENTICAL / DIFFERENT check';l3='not part of the distributed plan';}
+  else if(isRef){l2='centralized copy of all data, for the IDENTICAL / DIFFERENT check';l3='not part of the distributed plan';}
   else if(act){l2=scanLine(n);
    l3=n.rows_read!=null?'rows read: '+fmt(n.rows_read)+' (EXPLAIN ANALYZE'+(n.access!=='local'?'; rows sent over postgres_fdw)':')'):'rows (planner estimate): ≈ '+fmt(n.rows_read_estimate)+' — tick ANALYZE for actual rows';
    l4=whereLine(n);}
@@ -242,7 +261,7 @@ function drawGraph(j){
   const down=!n.up;const lan=n.lan_hop;const c=down?RED:col(s);
   if(!n.touched){// down but not needed by the plan
    edges+='<path d="'+path+'" stroke="'+RED+'" stroke-width="1.2" stroke-dasharray="3 5" fill="none" opacity=".6"/>';
-   labels+=T(lblX,ys-6,'down, but this plan does not need it',{fs:11,fill:RED});continue;}
+   labels+=T(lblX,ys-6,s===on?'the station that runs the query is down':'down, but this plan does not need it',{fs:11,fill:RED});continue;}
   const wid=Math.max(2,Math.min(9,2+Math.log10(1+(n.rows_read!=null?n.rows_read:n.rows_read_estimate||0))*1.4));
   edges+='<g class="click" data-st="'+s+'"><path d="'+path+'" stroke="'+c+'" stroke-width="'+wid.toFixed(1)+'" fill="none" stroke-linejoin="round"'+(down?' stroke-dasharray="8 5"':(lan?' stroke-dasharray="16 5"':''))+'/></g>';
   const L=[];
@@ -294,6 +313,69 @@ function node(n,j){let h;
  else{const fsc=n.children.filter(c=>c.kind==='foreign').length;
   h='<div class="pn"><b>'+esc(n.type)+'</b>'+(n.type.startsWith('Append')||n.type.startsWith('Merge Append')?' <span class="d">'+(fsc?'UNION ALL of the all_* view: one branch per station':'')+'</span>':'')+(n.detail.length?' <span class="d">'+esc(cut(n.detail.join(' · '),160))+'</span>':'')+' <span class="r">'+rowsTxt(n)+'</span></div>';}
  return '<li>'+h+(n.children.length?'<ul>'+n.children.map(c=>node(c,j)).join('')+'</ul>':'')+'</li>';}
+// ------------------------------------------------------------------ raw rows received (lazy)
+// One part per scan of the plan (leaves with raw_index, in plan order). Opening a part asks
+// /api/query/raw for that scan: the server takes the SQL from the plan of the same fixed query
+// (Remote SQL of a Foreign Scan, or the local table with the plan's filter) and runs it
+// read-only. The browser sends only q, on, the Q3 parameters, the scan index and a limit.
+const RAW_N=20,RAW_MAX=200,CELL_SHOW=80;let RAWQ=[],RAWBUSY=0;
+function rawScans(j){const out=[];(function w(n){if(n.raw_index!=null)out.push(n);n.children.forEach(w);})(j.plan);return out.sort((a,b)=>a.raw_index-b.raw_index);}
+function rawQueue(fn){RAWQ.push(fn);rawPump();}
+function rawPump(){while(RAWBUSY<4&&RAWQ.length){const fn=RAWQ.shift();RAWBUSY++;fn().finally(()=>{RAWBUSY--;rawPump();});}}
+function planCount(n,j){// what the ANALYZE plan says this scan returned (rows received by the coordinator)
+ if(!j.analyze||n.rows==null)return null;return n.kind==='foreign'?(n.rows_fetched!=null?n.rows_fetched:n.rows):n.rows;}
+function drawRaw(j){
+ const card=$('#c-raw');RAWQ=[];
+ if(!j.plan){card.style.display='none';return;}
+ const sc=rawScans(j);card.style.display='';
+ $('#rawtop').innerHTML='One part per scan of the plan, in plan order ('+sc.length+' scans). Open a part to load its rows (first '+RAW_N+', "show more" up to '+RAW_MAX+'). '+
+  'A Foreign Scan&#39;s Remote SQL is replayed on its station over a direct read-only connection, which reproduces what crossed the link; a local scan is read from the table of '+esc(j.on)+'. '+
+  'Values are the raw text the database returned (long values cut, full text on hover).<button class="rawbtn" id="rawall">open all</button>';
+ $('#raw').innerHTML=sc.map(n=>{const s=n.station,c=col(s),pc=planCount(n,j);
+  const kind=n.kind==='foreign'?'Foreign Scan over postgres_fdw':'local scan on '+esc(j.on);
+  const rel=n.kind==='foreign'&&n.schema?n.schema+'.'+n.relation:n.relation;
+  return '<details class="rs" data-i="'+n.raw_index+'" style="border-left-color:'+c+'"><summary>'+
+   '<span class="chip" style="background:'+c+'">'+esc(s)+' · machine '+esc(stMachine(s))+'</span>'+
+   '<b>#'+(n.raw_index+1)+' '+esc(n.type)+' '+esc(rel)+'</b><span class="meta">'+kind+'</span>'+
+   '<span class="badge b-mute rc">rows received: open to load</span>'+
+   (pc!=null?'<span class="badge b-mute">plan (ANALYZE): '+fmt(pc)+(n.loops>1?' over '+n.loops+' loops':'')+'</span>':'<span class="meta">planner estimate ≈ '+fmt(n.plan_rows)+(j.analyze?'':' (tick ANALYZE for the actual count)')+'</span>')+
+   '<span class="mm"></span></summary><div class="body"></div></details>';}).join('');
+ const L=j;
+ $('#raw').querySelectorAll('details.rs').forEach(d=>d.addEventListener('toggle',()=>{if(d.open&&!d.dataset.loaded){d.dataset.loaded='1';loadRaw(d,sc.find(n=>n.raw_index==d.dataset.i),L,RAW_N);}}));
+ $('#rawall').onclick=()=>$('#raw').querySelectorAll('details.rs').forEach(d=>{d.open=true;});}
+function rawCell(v){if(v===null)return '<span class="nul">NULL</span>';
+ if(typeof v==='object')return '<span title="'+esc(v.text)+'… ('+fmt(v.chars)+' characters, cut at '+fmt(v.text.length)+')">'+esc(cut(v.text,CELL_SHOW))+'</span><span class="cut"> ['+fmt(v.chars)+' ch]</span>';
+ return v.length>CELL_SHOW?'<span title="'+esc(v)+'">'+esc(cut(v,CELL_SHOW))+'</span>':esc(v);}
+function loadRaw(d,n,j,limit){
+ const body=d.querySelector('.body'),rc=d.querySelector('.rc'),mm=d.querySelector('.mm');
+ body.innerHTML='<div class="meta">loading…</div>';rc.textContent='rows received: loading…';
+ const p=new URLSearchParams({q:j.q,on:j.on,scan:n.raw_index,limit:limit});
+ if(j.q===3&&j.params){p.set('office',j.params.office_id);p.set('month',j.params.month);}
+ const t0=Date.now();
+ rawQueue(()=>fetch('/api/query/raw?'+p.toString(),{cache:'no-store'}).then(r=>r.json()).then(x=>{
+  if(LAST!==j)return;            // a newer run replaced the page
+  let h='';const r=x.result;
+  const sig=x.relation===n.relation&&(n.kind!=='foreign'||x.remote_sql===n.remote_sql);
+  if(x.kind&&!sig)h+='<div class="err">the plan changed since this run (the scan at this position is now '+esc(x.type+' '+x.relation)+'): press Run again</div>';
+  if(x.kind==='foreign')h+='<div class="meta">Remote SQL sent by postgres_fdw to '+esc(x.station)+' (machine '+esc(x.machine)+'):</div><pre class="sqlt">'+esc(x.remote_sql)+'</pre>';
+  else if(r)h+='<div class="meta">SQL used to read the same rows on '+esc(x.station)+' (built from the plan&#39;s output columns and filter):</div><pre class="sqlt">'+esc(r.sql)+'</pre>';
+  if(x.how)h+='<div class="meta">'+esc(x.how)+'.</div>';
+  if(x.note)h+='<div class="meta"><b>note:</b> '+esc(x.note)+'.</div>';
+  if(!x.ok){h+='<div class="err">'+esc(x.error||'error')+'</div>';rc.textContent='rows received: '+(x.replayable===false?'not replayed':'error');rc.className='badge b-bad rc';body.innerHTML=h;return;}
+  rc.textContent='rows received: '+fmt(r.row_count);rc.className='badge b-mute rc';
+  const pc=planCount(n,j);mm.innerHTML='';
+  if(pc!=null){
+   if(pc===r.row_count)mm.innerHTML='<span class="badge b-ok">= plan ✓</span>';
+   else if(x.filter_replayed===false)mm.innerHTML='<span class="badge b-warn" title="the condition needs values from another part of the plan">≠ plan: '+fmt(r.row_count)+' vs '+fmt(pc)+' (condition not replayable, see note)</span>';
+   else mm.innerHTML='<span class="badge b-bad">MISMATCH: '+fmt(r.row_count)+' received now, '+fmt(pc)+' in the ANALYZE run</span>';
+   if(pc!==r.row_count&&x.filter_replayed!==false)h+='<div class="err">The replay returned '+fmt(r.row_count)+' rows, the ANALYZE run read '+fmt(pc)+'. Possible reasons: the data changed since the run (press Run again), or the coordinator stopped reading this scan early.</div>';}
+  h+='<div class="tblwrap"><table><tr>'+r.columns.map((c,i)=>'<th>'+esc(c)+'<span class="ty">'+esc(r.types[i])+'</span></th>').join('')+'</tr>'+
+   r.rows.map(row=>'<tr>'+row.map(v=>'<td>'+rawCell(v)+'</td>').join('')+'</tr>').join('')+'</table></div>';
+  h+='<div class="meta">showing '+fmt(r.rows_shown)+' of '+fmt(r.row_count)+' rows · '+esc(x.station)+' answered in '+r.ms+' ms'+(r.cells_cut?' · '+r.cells_cut+' cells longer than '+fmt(r.cell_max)+' characters cut':'')+
+   (r.row_count>r.rows_shown&&limit<RAW_MAX?'<button class="morebtn">show more (up to '+RAW_MAX+')</button>':'')+'</div>';
+  body.innerHTML=h;
+  const mb=body.querySelector('.morebtn');if(mb)mb.onclick=()=>loadRaw(d,n,j,RAW_MAX);
+ }).catch(e=>{if(LAST!==j)return;rc.textContent='rows received: error';rc.className='badge b-bad rc';body.innerHTML='<div class="err">request failed after '+((Date.now()-t0)/1000).toFixed(1)+' s: '+esc(e)+'</div>';}));}
 let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(LAST&&LAST.stations)drawGraph(LAST);},150);});
 init();
 </script></body></html>

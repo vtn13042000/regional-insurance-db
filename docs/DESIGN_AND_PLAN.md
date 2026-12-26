@@ -177,6 +177,20 @@ them. Only the number of machines varies.
 | `claim_motor_part`, `claim_health_item` | Derived horizontal | follow their subtype table | local FK from the schema |
 | `plan`, `office` | Replicated to every station | full copy | loaded from the same CSV, compared by `make check` |
 
+**The five options, and which we use.** The brief offers five choices per table. We use three:
+one primary horizontal fragmentation (`policyholder`), seven derived horizontal fragmentations,
+and two replicated tables (`plan`, `office`). The other two are not used:
+
+- **Vertical fragmentation** (and hybrid): no query needs only some columns of a table at a
+  different place than the rest, so a column cut would add a join to rebuild every row and gain
+  nothing. The `jsonb` column and the `claim_*` tables hold the same information in two forms on
+  the same station; that is not vertical fragmentation.
+- **Kept at one station:** no table is used by one site only. Every table is either needed by all
+  stations (so it is copied) or belongs to regions (so it is split). In particular nothing is
+  stored only on `central`: as a station it holds just its own region's fragment, and as
+  coordinator its foreign tables and `all_<table>` views hold no rows. The reference database does
+  hold all data unsplit, but it is a verification tool outside the distributed design.
+
 A claim is stored with its policy, not at the office where it was filed. `claim.office_id` records
 the filing office. A cross-region claim is therefore a row whose `office.region` differs from the
 station that stores it. That is the row that forces Q3 across the network.
