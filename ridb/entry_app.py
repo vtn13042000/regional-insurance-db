@@ -184,7 +184,7 @@ button.ghost{background:#eef1f6;color:var(--ink)}.hint{font-size:12px;color:var(
 .r.ok{background:var(--okbg);border-color:#b7e1c5}.r.err{background:var(--errbg);border-color:#f3b8b0}
 .r .t{font-size:11px;color:var(--mute)}.x{font-weight:600;color:#9a5b00}
 </style></head><body>
-<header><h1>Nhập liệu bảo hiểm · Entry</h1><span class="st" id="stmap"></span><a id="dash" href="#">dashboard</a></header>
+<header><h1>Nhập liệu bảo hiểm · Entry</h1><span class="st" id="stmap"></span><a id="dash" href="#">dashboard</a><a id="qpage" href="#">query</a></header>
 <main>
 <section><h2>1 · Người được bảo hiểm / Holder</h2>
 <form data-api="holder">
@@ -264,7 +264,7 @@ $('#pickpol').onclick=async()=>{const r=await fetch('/api/sample?station=north&t
  if(j.key){$('#polid').value=j.key;polinfo();}else show(false,'ERROR: '+j.error);};
 async function status(){try{const j=await (await fetch('/api/status')).json();
  $('#mirror').textContent='Reference mirror: '+(j.pending?j.pending+' write(s) queued, last error: '+j.last_error:'up to date')+(j.unverified?', '+j.unverified+' unknown-outcome write(s) to check':'');}catch(e){}}
-(async()=>{const c=await (await fetch('/api/config')).json();$('#dash').href=c.dash;
+(async()=>{const c=await (await fetch('/api/config')).json();$('#dash').href=c.dash;$('#qpage').href=c.dash+'query';
  $('#stmap').textContent=Object.entries(c.stations).map(([s,w])=>s+' @ '+w.machine+' '+w.address).join(' · ');
  if(c.q3){const d=document.querySelector('[name=claim_date]');d.value=c.q3.month+'-15';}
  const k=await (await fetch('/api/catalog')).json();

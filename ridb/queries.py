@@ -145,6 +145,21 @@ def execute(conn, sql_text):
     return cols, rows, ms
 
 
+def compare(cols, rows, rcols, rrows):
+    """Compare a result with the reference result: identical means the same column names and
+    the same rows in the same order. Otherwise the rows missing from / extra in the result."""
+    rows = [tuple(r) for r in rows]
+    rrows = [tuple(r) for r in rrows]
+    if rcols == cols and rrows == rows:
+        return {"identical": True, "reference_rows": len(rrows), "rows": len(rows),
+                "missing": [], "extra": []}
+    miss = set(rrows) - set(rows)
+    extra = set(rows) - set(rrows)
+    return {"identical": False, "reference_rows": len(rrows), "rows": len(rows),
+            "same_columns": rcols == cols,
+            "missing": sorted(miss, key=str), "extra": sorted(extra, key=str)}
+
+
 # ---------------------------------------------------------------- EXPLAIN helpers (N2, N3)
 
 def explain(conn, sql_text, analyze=False, fmt="text"):

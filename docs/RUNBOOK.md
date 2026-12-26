@@ -12,6 +12,7 @@ machine) from the repository root, unless stated otherwise. `<A>` is machine A's
 | System up, data loaded | `make all` | ends with `check OK: 127 passed, 0 failed`, then `entry UI : http://<A>:8001/` and `dashboard: http://<A>:8002/` |
 | Delay off | `make delay-off` | `delay OFF: ...` |
 | Browser | open `http://<A>:8002/` (dashboard) and `http://<A>:8001/` (entry UI) side by side | 4 green tiles (central, north, south, reference), every summary row `=` |
+| Optional (extra beyond the assignment) | show it in the browser: `http://<A>:8002/query` (e.g. `?q=3&analyze=1&run=1`) | Q1–Q5 with the retrieval graph and plan tree; Q3 on central: 3 stations, `reference: IDENTICAL` |
 
 ## The demo (about 7 minutes of commands; the rest is talking)
 

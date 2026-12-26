@@ -694,6 +694,42 @@ Measured (D7 and D8 runs, k = 2): a new row shows on its tile within about 0.5 s
 request started, plus up to 1 s of page refresh. A stopped station turns red 0.9 s after `make stop`
 starts and green again 1.5 s after `make start` starts.
 
+### Query page — `http://<central host>:8002/query` (extra, beyond the assignment)
+
+The assignment does not ask for this page. It shows in the browser what `make query` shows in the
+terminal, plus a picture of where the rows come from. It is served by the dashboard container
+(same port, no new container), but its code is separate (`ridb/query_app.py`, a Flask blueprint,
+and `ridb/query_page.html`). The dashboard pollers do not use it. If it fails to load, the
+dashboard still runs. Each page has links to the other two UIs.
+
+- **Controls:** Q1–Q5 (fixed queries only, no free SQL), where to run it (`central` = coordinator
+  through the `all_*` views and `postgres_fdw`; `north` / `south` = that station's own tables
+  only; default as in `make query`), Q3 office and month (default: the Q3 rule), "with EXPLAIN
+  ANALYZE".
+- **Result:** row count and time, `reference: IDENTICAL` / `DIFFERENT` (same comparison as
+  `make query`, from `ridb/queries.py`), the first 50 rows, `stored_on` and the rows by storing
+  station for queries with `claim_id` (asked on each station directly), or rows read per station
+  for Q1/Q2. For a `DIFFERENT` result it also shows where the missing rows are stored (Q3 on south:
+  15 missing, stored on north and central).
+- **Retrieval graph (SVG):** client → the station that runs the query → every database, grouped
+  by machine from `deploy.toml`. Each read station shows its scans (local or Foreign Scan), the
+  rows read and the pushed-down WHERE. An edge to another machine is marked as a LAN hop, with the
+  delay state and the estimated round trips (T3's estimate from `queries.plan_summary`).
+  Unread stations are grey, a down station is red with the error. The delay state is measured:
+  one `postgres_fdw` query from central to each station on another machine (off ≈ 20 ms, on ≈
+  480 ms; threshold 3 × `delay_ms`).
+- **Plan tree:** `EXPLAIN (VERBOSE, FORMAT JSON)`, with ANALYZE when ticked. Each leaf (scan) is
+  coloured by the station it reads, with its relation, rows, pushed-down WHERE and Remote SQL.
+  The Foreign Scan count is the same as in `make query Q=n EXPLAIN=1`.
+- **JSON API**, for curl: `GET /api/query?q=3&on=central&analyze=1[&office=27&month=2025-01]`
+  and `GET /api/query/meta`.
+- **Safety:** read-only connections (`default_transaction_read_only=on`), connect timeout 2 s,
+  statement timeout 30 s. With south stopped, Q2 answers with the `postgres_fdw` error after about
+  3 s. EXPLAIN ANALYZE is skipped when the query failed. No external resources (works without
+  internet).
+
+Bookmarkable: `/query?q=1&on=north&run=1`, `/query?q=3&analyze=1&run=1`, `/query?q=3&on=south&run=1`.
+
 ---
 
 ## 12. Demo map D1–D8
@@ -756,6 +792,8 @@ keeps working.
 │   ├── entry.py                     entry UI core: validation, routing, writes, replay
 │   ├── entry_app.py                 entry UI web app (Flask)
 │   ├── dash_app.py                  dashboard web app (Flask)
+│   ├── query_app.py                 query page at /query on the dashboard port (extra)
+│   ├── query_page.html              its HTML/JS (SVG graph, plan tree; no external resources)
 │   ├── ping.py                      SELECT 1 to every station from the tools container
 │   └── __init__.py                  package marker
 ├── scripts/

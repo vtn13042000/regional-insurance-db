@@ -689,6 +689,41 @@ container (để chạy code hiện tại) và chờ tới khi `http://<central 
 lúc bắt đầu request, cộng thêm tối đa 1 s refresh trang. Một station bị stop chuyển đỏ 0,9 s sau khi
 `make stop` bắt đầu và xanh lại 1,5 s sau khi `make start` bắt đầu.
 
+### Query page — `http://<central host>:8002/query` (phần thêm, ngoài yêu cầu của đề)
+
+Đề bài không yêu cầu trang này. Trang hiển thị trên browser những gì `make query` in ra terminal,
+cộng thêm một hình cho thấy các dòng được lấy từ đâu. Trang được serve bởi dashboard container
+(cùng port, không thêm container), nhưng code tách riêng (`ridb/query_app.py`, một Flask
+blueprint, và `ridb/query_page.html`). Các poller của dashboard không dùng tới trang này. Nếu trang
+load lỗi, dashboard vẫn chạy. Mỗi trang có link sang hai UI còn lại.
+
+- **Điều khiển:** Q1–Q5 (chỉ các query cố định, không nhập SQL tự do), nơi chạy (`central` =
+  coordinator qua các view `all_*` và `postgres_fdw`; `north` / `south` = chỉ các bảng của chính
+  station đó; mặc định giống `make query`), office và tháng cho Q3 (mặc định: rule Q3), "with
+  EXPLAIN ANALYZE".
+- **Kết quả:** số dòng và thời gian, `reference: IDENTICAL` / `DIFFERENT` (cùng phép so sánh với
+  `make query`, từ `ridb/queries.py`), 50 dòng đầu, `stored_on` và số dòng theo storing station
+  cho các query có `claim_id` (hỏi trực tiếp từng station), hoặc số dòng đọc từ mỗi station cho
+  Q1/Q2. Với kết quả `DIFFERENT`, trang còn cho biết các dòng bị thiếu nằm ở station nào (Q3 trên
+  south: thiếu 15 dòng, nằm trên north và central).
+- **Retrieval graph (SVG):** client → station chạy query → mọi database, nhóm theo machine trong
+  `deploy.toml`. Mỗi station được đọc hiện các scan (local hay Foreign Scan), số dòng đọc và WHERE
+  được push down. Cạnh tới machine khác được đánh dấu là LAN hop, kèm trạng thái delay và số round
+  trip ước tính (cách ước tính của T3 trong `queries.plan_summary`). Station không được đọc có
+  màu xám, station down có màu đỏ kèm lỗi. Trạng thái delay được đo: một query `postgres_fdw` từ
+  central tới mỗi station trên machine khác (off ≈ 20 ms, on ≈ 480 ms; ngưỡng 3 × `delay_ms`).
+- **Plan tree:** `EXPLAIN (VERBOSE, FORMAT JSON)`, thêm ANALYZE khi được chọn. Mỗi lá (scan) được tô
+  màu theo station mà nó đọc, kèm relation, số dòng, WHERE được push down và Remote SQL. Số Foreign
+  Scan trùng với `make query Q=n EXPLAIN=1`.
+- **JSON API** để dùng với curl: `GET /api/query?q=3&on=central&analyze=1[&office=27&month=2025-01]`
+  và `GET /api/query/meta`.
+- **An toàn:** kết nối read-only (`default_transaction_read_only=on`), connect timeout 2 s,
+  statement timeout 30 s. Khi south bị stop, Q2 trả về lỗi `postgres_fdw` sau khoảng 3 s. EXPLAIN
+  ANALYZE được bỏ qua khi query fail. Không dùng tài nguyên bên ngoài (chạy được khi không có
+  internet).
+
+Có thể bookmark: `/query?q=1&on=north&run=1`, `/query?q=3&analyze=1&run=1`, `/query?q=3&on=south&run=1`.
+
 ---
 
 ## 12. Bản đồ demo D1–D8
@@ -751,6 +786,8 @@ chạy được.
 │   ├── entry.py                     entry UI core: validation, routing, writes, replay
 │   ├── entry_app.py                 entry UI web app (Flask)
 │   ├── dash_app.py                  dashboard web app (Flask)
+│   ├── query_app.py                 query page at /query on the dashboard port (extra)
+│   ├── query_page.html              its HTML/JS (SVG graph, plan tree; no external resources)
 │   ├── ping.py                      SELECT 1 to every station from the tools container
 │   └── __init__.py                  package marker
 ├── scripts/

@@ -93,18 +93,16 @@ def run_one(cfg, qn, svc, params, a, gen_max):
         ref_sql = queries.render(qn, "reference", params)
         with db.connect(cfg, "reference") as ref:
             rcols, rrows, _ = queries.execute(ref, ref_sql)
-        same = rcols == cols and [tuple(r) for r in rrows] == [tuple(r) for r in rows]
-        if same:
+        cmp = queries.compare(cols, rows, rcols, rrows)
+        if cmp["identical"]:
             print("reference: IDENTICAL (%d rows, same columns, same order)" % len(rrows))
         else:
             ok = False
-            miss = set(map(tuple, rrows)) - set(map(tuple, rows))
-            extra_rows = set(map(tuple, rows)) - set(map(tuple, rrows))
             print("reference: DIFFERENT: reference %d rows, %s %d rows; missing %d, extra %d"
-                  % (len(rrows), svc, len(rows), len(miss), len(extra_rows)))
-            for r in sorted(miss, key=str)[:5]:
+                  % (len(rrows), svc, len(rows), len(cmp["missing"]), len(cmp["extra"])))
+            for r in cmp["missing"][:5]:
                 print("  missing  %s" % (r,))
-            for r in sorted(extra_rows, key=str)[:5]:
+            for r in cmp["extra"][:5]:
                 print("  extra    %s" % (r,))
     print()
     return ok, cols, rows

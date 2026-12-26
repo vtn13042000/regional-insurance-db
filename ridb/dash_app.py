@@ -7,6 +7,10 @@ runs on the station itself, on its local tables. A dead station only stalls its 
 
 GET /            the page (refreshes every second)
 GET /api/state   tiles, summary against the reference, event log (JSON, for curl)
+
+The query page (/query, /api/query: an extra beyond the assignment) is a separate blueprint in
+ridb/query_app.py, registered below. It never touches the pollers; if it fails to load, the
+dashboard still runs.
 """
 import logging
 import os
@@ -227,7 +231,7 @@ td:first-child,th:first-child{text-align:left}th{color:var(--mute);font-weight:5
 .ev .lost{color:var(--down);font-weight:600}.ev .restored,.ev .connected{color:var(--up);font-weight:600}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
 </style></head><body>
-<header><h1>Dashboard · 3 trạm + reference</h1><span id="clock"></span><a id="entry" href="#">entry UI</a></header>
+<header><h1>Dashboard · 3 trạm + reference</h1><span id="clock"></span><a id="entry" href="#">entry UI</a><a href="/query">query</a></header>
 <div class="wrap">
 <div class="tiles" id="tiles"></div>
 <div class="two">
@@ -257,6 +261,15 @@ function render(j){$('#clock').textContent='updated '+j.time+' · pollers every 
 async function tick(){try{const r=await fetch('/api/state',{cache:'no-store'});render(await r.json());}catch(e){$('#clock').textContent='dashboard server unreachable: '+e;}}
 tick();setInterval(tick,1000);
 </script></body></html>"""
+
+
+try:                       # extra: the query page, kept apart from the dashboard's code path
+    from ridb import query_app
+    app.register_blueprint(query_app.bp)
+except Exception as _e:    # never let the extra break the dashboard
+    import traceback
+    traceback.print_exc()
+    print("dashboard: query page disabled: %s" % _e, flush=True)
 
 
 def main():

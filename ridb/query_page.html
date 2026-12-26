@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Query · Q1–Q5 · retrieval graph</title>
+<!-- Query page (extra beyond the assignment), served by the dashboard app at /query.
+     No external resources: plain SVG + vanilla JS, so it works on a LAN without internet. -->
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#667085;--line:#d9dde3;--ok:#127a3e;--okbg:#e7f6ec;--bad:#b42318;--badbg:#fdecea;--warn:#9a5b00;
+ --north:#2563eb;--central:#c2410c;--south:#047857;--reference:#7c3aed}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:10px 16px;background:#1d2330;color:#fff;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}header a{color:#9cc0ff}header .here{color:#fff;font-weight:600;text-decoration:none;border-bottom:2px solid #9cc0ff}
+header .note{font-size:12px;color:#c7cbd4}
+.wrap{padding:12px 16px;display:grid;gap:12px;max-width:1880px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.card h3{margin:0 0 8px;font-size:15px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end}
+.ctl label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:2px}
+.ctl select,.ctl input{font:inherit;padding:4px 6px;border:1px solid #b8bfca;border-radius:5px;background:#fff;color:var(--ink)}
+.ctl .chk{flex-direction:row;align-items:center;gap:6px;font-size:14px;color:var(--ink)}
+button{font:inherit;font-weight:600;padding:6px 18px;border-radius:6px;border:0;background:#1d4ed8;color:#fff;cursor:pointer}
+button:disabled{background:#94a3b8;cursor:wait}
+#qdesc{font-size:13px;color:var(--mute);margin-top:6px}
+.badge{display:inline-block;padding:1px 9px;border-radius:10px;font-size:13px;font-weight:600}
+.b-ok{background:var(--okbg);color:var(--ok);border:1px solid var(--ok)}.b-bad{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
+.b-mute{background:#eef0f3;color:#475467;border:1px solid #c5cad3}
+.head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px}
+.err{background:var(--badbg);color:var(--bad);border:1px solid #f1b5ae;border-radius:6px;padding:6px 10px;margin:8px 0;word-break:break-word;font-weight:500}
+.meta{font-size:12px;color:var(--mute)}
+.chip{display:inline-block;padding:0 7px;border-radius:9px;color:#fff;font-size:12px;font-weight:600;white-space:nowrap}
+.tblwrap{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin-top:8px}
+table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px;width:100%}
+th,td{padding:3px 8px;text-align:left;white-space:nowrap;border-bottom:1px solid #eef0f3}
+th{position:sticky;top:0;background:#f1f3f6;color:#475467;font-weight:600}
+td.n{text-align:right}
+.byst{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.byst .box{border:2px solid;border-radius:7px;padding:2px 10px;font-weight:600}
+#gwrap{width:100%;overflow-x:auto}
+svg text{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+svg .halo{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+svg .click{cursor:pointer}
+#detail{display:none;margin-top:8px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#fbfcfd;font-size:13px}
+#detail pre{white-space:pre-wrap;word-break:break-word;margin:4px 0;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f6;padding:6px;border-radius:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:4px 0 8px}
+.legend span.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.tree{font-size:13px}
+.tree ul{list-style:none;margin:0;padding-left:16px}
+.tree>ul{padding-left:0}
+.tree li{position:relative;padding:3px 0 3px 16px}
+.tree li::before{content:'';position:absolute;left:0;top:0;bottom:0;border-left:1px solid #aab2bf}
+.tree li:last-child::before{bottom:auto;height:16px}
+.tree li::after{content:'';position:absolute;left:0;top:16px;width:13px;border-top:1px solid #aab2bf}
+.tree>ul>li::before,.tree>ul>li::after{display:none}
+.tree>ul>li{padding-left:0}
+.pn{display:inline-block;max-width:100%;padding:2px 8px;border:1px solid #d5dae1;border-radius:5px;background:#f8f9fb;word-break:break-word}
+.pn .d{color:var(--mute);font-size:12px}.pn .r{color:#344054;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pn.leaf{border-width:1px 1px 1px 7px;background:#fff;cursor:pointer}
+.pn.leaf .sql{font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#344054;margin-top:2px}
+.pn.leaf .sql .full{display:none}.pn.leaf.open .sql .full{display:inline}.pn.leaf.open .sql .cut{display:none}
+.pn.compute{border-style:dashed}
+details summary{cursor:pointer;color:#1d4ed8}
+pre.sqlt{white-space:pre-wrap;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f1f3f6;padding:8px;border-radius:6px;margin:6px 0 0}
+#running{font-size:13px;color:var(--warn);font-weight:600}
+</style></head><body>
+<header><h1>Query · Q1–Q5 · retrieval graph</h1>
+<nav><a href="/">dashboard</a> · <a class="here" href="/query">query</a> · <a id="entrylink" href="#">entry UI</a></nav>
+<span class="note">extra beyond the assignment: the browser view of <code>make query</code>; read-only, fixed queries only</span></header>
+<div class="wrap">
+
+<div class="card"><div class="ctl">
+ <label>Query<select id="q"></select></label>
+ <label>Run on<select id="on"></select></label>
+ <label id="l-office">Q3 office<select id="office"></select></label>
+ <label id="l-month">Q3 month<input id="month" type="month" min="2024-01" max="2026-12"></label>
+ <label class="chk"><input id="analyze" type="checkbox"> with EXPLAIN ANALYZE (rows actually fetched)</label>
+ <button id="run">Run</button><span id="running"></span>
+</div><div id="qdesc"></div></div>
+
+<div class="card" id="c-result" style="display:none"><h3>Result</h3><div id="result"></div></div>
+
+<div class="card" id="c-graph" style="display:none"><h3>Retrieval graph: where the rows come from</h3>
+ <div id="gtop" class="head"></div>
+ <div id="gwrap"><svg id="graph" xmlns="http://www.w3.org/2000/svg"></svg></div>
+ <div class="meta">Click a station or an edge for the full scan details (Remote SQL, pushed-down WHERE). Round trips: postgres_fdw sends DECLARE, one FETCH per <span id="fs"></span> rows, CLOSE per scan, plus START TRANSACTION and COMMIT per server (T3's estimate, connection setup not counted).</div>
+ <div id="detail"></div></div>
+
+<div class="card" id="c-plan" style="display:none"><h3>Plan tree</h3>
+ <div id="ptop" class="meta"></div><div class="legend" id="legend"></div>
+ <div class="tree" id="tree"></div></div>
+
+<div class="card" id="c-sql" style="display:none"><details><summary>SQL sent to the station (rendered from sql/queries/q<span id="sqln"></span>.sql)</summary><pre class="sqlt" id="sql"></pre></details></div>
+</div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const COL={north:'#2563eb',central:'#c2410c',south:'#047857',reference:'#7c3aed'};
+const TINT={north:'#eaf1fe',central:'#fdf0e8',south:'#e6f5ef',reference:'#f2ecfe'};
+const RED='#b42318',GREY='#98a2b3';
+let META=null,LAST=null;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const fmt=n=>n==null?'—':Number(n).toLocaleString('en-US');
+function cut(s,n){s=String(s==null?'':s).replace(/\s+/g,' ');return s.length>n?s.slice(0,Math.max(1,n-1))+'…':s;}
+function col(st){return COL[st]||'#475467';}
+function stMachine(st){const s=META&&META.stations[st];return s?s.machine:'?';}
+
+// ------------------------------------------------------------------ controls
+function setOnOptions(qn){const home=META.queries[qn-1].home;
+ const lab={central:'central — coordinator, all_* views through postgres_fdw',north:'north — its own local tables only',south:'south — its own local tables only'};
+ $('#on').innerHTML=META.run_on.map(s=>'<option value="'+s+'">'+esc(lab[s]+(s===home?'  (default)':''))+'</option>').join('');
+ $('#on').value=home;}
+function showQ3(){const is3=$('#q').value==='3';$('#l-office').style.display=is3?'':'none';$('#l-month').style.display=is3?'':'none';
+ const q=META.queries[$('#q').value-1];let d='Q'+q.q+': '+q.title+'. Default station: '+q.home+'.';
+ if(is3&&META.q3_rule){const r=META.q3_rule;d+=' Q3 rule ('+r.rule+'): office '+r.office_id+' ('+r.office_name+'), month '+r.month+' — '+r.claims+' claims, '+r.cross_region_claims+' cross-region.';}
+ if(is3&&META.q3_error)d+=' Q3 rule unavailable: '+META.q3_error;
+ $('#qdesc').textContent=d;}
+async function init(){
+ try{META=await (await fetch('/api/query/meta',{cache:'no-store'})).json();}catch(e){$('#qdesc').textContent='cannot load /api/query/meta: '+e;return;}
+ $('#entrylink').href=META.apps.entry;$('#fs').textContent=META.fdw_fetch_size;
+ $('#q').innerHTML=META.queries.map(q=>'<option value="'+q.q+'">Q'+q.q+' · '+esc(q.title)+'</option>').join('');
+ const r=META.q3_rule;
+ $('#office').innerHTML='<option value="">rule'+(r?': '+r.office_id+' · '+esc(r.office_name):'')+'</option>'+META.offices.map(o=>'<option value="'+o[0]+'">'+o[0]+' · '+esc(o[1])+'</option>').join('');
+ $('#month').placeholder=r?r.month:'YYYY-MM';
+ const u=new URLSearchParams(location.search);
+ const qn=u.get('q')&&/^[1-5]$/.test(u.get('q'))?u.get('q'):'1';$('#q').value=qn;setOnOptions(+qn);
+ if(u.get('on')&&META.run_on.includes(u.get('on')))$('#on').value=u.get('on');
+ if(u.get('office'))$('#office').value=u.get('office');if(u.get('month'))$('#month').value=u.get('month');
+ $('#analyze').checked=['1','true','on'].includes(u.get('analyze'));
+ showQ3();
+ $('#q').onchange=()=>{setOnOptions(+$('#q').value);showQ3();};
+ $('#run').onclick=go;
+ if(u.get('run')==='1')go();}
+async function go(){
+ const p=new URLSearchParams({q:$('#q').value,on:$('#on').value});
+ if($('#analyze').checked)p.set('analyze','1');
+ if($('#q').value==='3'){if($('#office').value)p.set('office',$('#office').value);if($('#month').value)p.set('month',$('#month').value);}
+ const shown=new URLSearchParams(p);shown.set('run','1');history.replaceState(null,'','?'+shown.toString());
+ $('#run').disabled=true;const t0=Date.now();const tick=setInterval(()=>{$('#running').textContent='running… '+((Date.now()-t0)/1000).toFixed(1)+' s';},100);
+ const ac=new AbortController();const to=setTimeout(()=>ac.abort(),70000);
+ try{const r=await fetch('/api/query?'+p.toString(),{cache:'no-store',signal:ac.signal});const j=await r.json();LAST=j;render(j);
+  $('#running').textContent='answered in '+((Date.now()-t0)/1000).toFixed(1)+' s';}
+ catch(e){$('#running').textContent='';$('#c-result').style.display='';$('#result').innerHTML='<div class="err">request failed: '+esc(e)+'</div>';}
+ finally{clearInterval(tick);clearTimeout(to);$('#run').disabled=false;}}
+
+// ------------------------------------------------------------------ result
+function render(j){
+ $('#c-result').style.display='';
+ if(!j.stations){$('#result').innerHTML='<div class="err">'+esc(j.error||'error')+'</div>';['#c-graph','#c-plan','#c-sql'].forEach(s=>$(s).style.display='none');return;}
+ let h='<div class="head"><b>Q'+j.q+' on '+esc(j.on_where)+'</b><span class="meta">'+esc(j.mode)+'</span></div>';
+ if(j.params)h+='<div class="meta">parameters: office '+j.params.office_id+' ('+esc(j.params.office_name)+'), month '+esc(j.params.month)+' — '+j.params.claims+' claims, '+j.params.cross_region_claims+' cross-region ['+esc(j.params.chosen_by)+']</div>';
+ if(j.error)h+='<div class="err">'+esc(j.error)+'</div>';
+ if(j.ok){const c=j.comparison;
+  h+='<div class="head" style="margin-top:6px"><span class="badge b-mute">'+fmt(j.row_count)+' rows in '+j.ms.toFixed(1)+' ms</span>';
+  if(c)h+='<span class="badge '+(c.status==='IDENTICAL'?'b-ok':'b-bad')+'">reference: '+esc(c.text||c.error||c.status)+'</span>';
+  if(j.cross_region_rows!=null)h+='<span class="meta">cross-region rows: '+j.cross_region_rows+'</span>';
+  h+='<span class="meta">page total '+(j.total_ms/1000).toFixed(2)+' s (query, plan, reference, storing stations)</span></div>';
+  if(c&&c.missing_by_storing_station)h+='<div class="err">'+fmt(c.missing)+' reference rows are missing from the answer of '+esc(j.on)+'. They are stored on: '+Object.entries(c.missing_by_storing_station).map(([s,v])=>'<span class="chip" style="background:'+col(s)+'">'+esc(s)+' '+fmt(v)+'</span>').join(' ')+(j.on!=='central'?' — '+esc(j.on)+' alone cannot see them; the coordinator (central) reads every station.':'')+'</div>';
+  if(c&&c.status==='DIFFERENT'&&c.missing_examples.length)h+='<div class="meta">missing from '+esc(j.on)+' (first '+c.missing_examples.length+'): '+c.missing_examples.map(r=>esc('('+r.join(', ')+')')).join(' · ')+'</div>';
+  h+=byStation(j);
+  h+='<div class="tblwrap"><table><tr>'+j.columns.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr>'+
+   j.rows.map(r=>'<tr>'+r.map((v,i)=>{const cn=j.columns[i];
+    if(cn==='stored_on')return '<td>'+String(v).split(',').map(s=>'<span class="chip" style="background:'+col(s)+'">'+esc(s)+'</span>').join(' ')+'</td>';
+    const num=typeof v==='number'||(typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v));
+    return '<td class="'+(num?'n':'')+'">'+esc(v===null?'':v)+'</td>';}).join('')+'</tr>').join('')+'</table></div>';
+  h+='<div class="meta">showing '+j.rows_shown+' of '+fmt(j.row_count)+' rows'+(j.stored_on_skipped&&j.stored_on_skipped.length?'; storing station not asked: '+esc(j.stored_on_skipped.join(', '))+' (down)':'')+'</div>';}
+ $('#result').innerHTML=h;
+ $('#c-graph').style.display='';drawGraph(j);
+ $('#c-plan').style.display='';drawTree(j);
+ if(j.sql){$('#c-sql').style.display='';$('#sql').textContent=j.sql+';';$('#sqln').textContent=j.q;}else $('#c-sql').style.display='none';}
+function byStation(j){
+ if(j.rows_by_storing_station){const b=j.rows_by_storing_station;
+  return '<div class="byst"><b>rows by storing station</b> (each claim looked up directly on each station, no FDW):'+
+   Object.keys(b).map(s=>'<span class="box" style="border-color:'+col(s)+';color:'+col(s)+'">'+esc(s)+' '+fmt(b[s])+'</span>').join('')+'</div>';}
+ const st=j.stations;const parts=['north','central','south'].filter(s=>st[s]&&st[s].touched).map(s=>{const v=st[s].rows_read!=null?st[s].rows_read:st[s].rows_read_estimate;
+  return '<span class="box" style="border-color:'+col(s)+';color:'+col(s)+'">'+esc(s)+' '+(st[s].rows_read!=null?'':'≈ ')+fmt(v)+'</span>';});
+ return '<div class="byst"><b>rows read per station</b> ('+(j.plan_kind&&j.plan_kind.includes('ANALYZE')?'from EXPLAIN ANALYZE':'planner estimate; tick ANALYZE for actual rows')+'; the result rows are aggregates over them):'+parts.join('')+'</div>';}
+
+// ------------------------------------------------------------------ retrieval graph (SVG)
+function T(x,y,txt,o){o=o||{};return '<text x="'+x+'" y="'+y+'" font-size="'+(o.fs||12)+'"'+(o.anchor?' text-anchor="'+o.anchor+'"':'')+(o.w?' font-weight="'+o.w+'"':'')+' fill="'+(o.fill||'#1d2330')+'"'+(o.halo?' class="halo"':'')+'>'+esc(txt)+'</text>';}
+function chars(px,fs){return Math.floor(px/((fs||12)*0.56));}
+function scanLine(n){const sc=n.scans;if(!sc.length)return '';
+ const fo=sc.filter(x=>x.kind==='foreign'),lo=sc.filter(x=>x.kind==='local');const parts=[];
+ if(fo.length)parts.push('Foreign Scan ×'+fo.length+': '+[...new Set(fo.map(x=>x.relation))].join(', '));
+ if(lo.length)parts.push('local '+lo.map(x=>x.type+' '+x.relation).join(', '));return parts.join(' · ');}
+function whereLine(n){const fo=n.scans.filter(x=>x.kind==='foreign');const w=[...new Set(fo.filter(x=>x.pushed_down_where).map(x=>x.pushed_down_where))];
+ if(fo.some(x=>!x.pushed_down_where))w.push('(none: whole table)');
+ if(!w.length)return '';return 'pushed-down WHERE: '+w[0]+(w.length>1?'  (+'+(w.length-1)+' more, click)':'');}
+function drawGraph(j){
+ const svg=$('#graph');const st=j.stations,on=j.on,onM=stMachine(on);
+ const W=Math.max(1080,Math.min(1840,$('#gwrap').clientWidth-2));
+ // column 1: client above the station that runs the query; edges leave it on a vertical bus,
+ // then run horizontally into each station box; the hop labels sit above those horizontal runs
+ const cX=8,cW=240,mX=Math.max(Math.round(W*0.46),600),sX=mX+12,sW=W-sX-20,NH=88,GAP=10,HD=30;
+ const busX=cX+cW+18,lblX=busX+40,lblW=sX-14-lblX;
+ let y=44,out='',edges='',labels='';
+ const pos={};
+ out+=T(cX,22,'client → station that runs the query',{w:600,fill:'#667085'})+T(lblX,22,'how each database is read',{w:600,fill:'#667085'})+T(mX,22,'databases, grouped by machine (deploy.toml)',{w:600,fill:'#667085'});
+ for(const m of j.machines){const top=y;let yy=top+HD;
+  for(const s of m.stations){pos[s]={y:yy,cy:yy+NH/2};yy+=NH+GAP;}
+  out+='<rect x="'+mX+'" y="'+top+'" width="'+(W-mX-6)+'" height="'+(yy-top+2)+'" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>';
+  out+=T(mX+12,top+20,cut('machine '+m.machine+' · '+m.host+(m.apps?'   (the query page app runs here)':'')+(m.machine===onM?'':'   — other machine (LAN)'),chars(W-mX-30,13)),{w:600,fs:13,fill:'#334155'});
+  y=yy+14;}
+ const cliY=44,cliH=78,runY=cliY+cliH+46,runH=112,runCY=runY+runH/2;
+ const H=Math.max(y+6,runY+runH+20);
+ // station nodes
+ for(const s of Object.keys(pos)){const n=st[s];const top=pos[s].y;
+  const isRef=s==='reference',down=!n.up,act=n.touched;
+  const stroke=down?RED:(act||(s===on)?col(s):GREY),fill=down?'#fdecea':(act?TINT[s]:'#f2f4f7'),op=(act||down||s===on||isRef)?1:0.55;
+  out+='<g class="click" data-st="'+s+'" opacity="'+op+'"><title>'+esc(s+' · machine '+n.machine+' · '+n.address+(n.error?'\n'+n.error:'')+(n.scans.length?'\n'+n.scans.map(x=>x.type+' '+x.relation+(x.remote_sql?'\n  Remote SQL: '+x.remote_sql:'')).join('\n'):''))+'</title>';
+  out+='<rect x="'+sX+'" y="'+top+'" width="'+sW+'" height="'+NH+'" rx="8" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(act||down?2.5:1.5)+'"'+(isRef?' stroke-dasharray="6 4"':'')+'/>';
+  out+='<rect x="'+sX+'" y="'+top+'" width="8" height="'+NH+'" rx="3" fill="'+(down?RED:col(s))+'"/>';
+  const tx=sX+18,tw=sW-28,nw=s.length*9.6+12;
+  const status=down?'DOWN':(act?(s===on&&n.access==='local'?'read locally':'read by this plan'):(isRef?'comparison only':'not read by this plan'));
+  out+=T(tx,top+19,s,{w:700,fs:15,fill:down?RED:(act?col(s):'#475467')})+T(tx+nw,top+19,cut('machine '+n.machine+' · '+n.address+' · '+status+(n.ping_ms!=null&&n.up?' · ping '+n.ping_ms+' ms':''),chars(tw-nw)),{fill:down?RED:'#475467',w:down?700:400});
+  let l2='',l3='',l4='';
+  if(down){l2='unreachable: '+(n.error||'');l3=act?'the plan needs it, so the query cannot answer':'';}
+  else if(isRef){l2='centralized copy of all data: the page runs the same SQL here for the IDENTICAL / DIFFERENT check';l3='not part of the distributed plan';}
+  else if(act){l2=scanLine(n);
+   l3=n.rows_read!=null?'rows read: '+fmt(n.rows_read)+' (EXPLAIN ANALYZE'+(n.access!=='local'?'; rows sent over postgres_fdw)':')'):'rows (planner estimate): ≈ '+fmt(n.rows_read_estimate)+' — tick ANALYZE for actual rows';
+   l4=whereLine(n);}
+  else l2='no scan of '+s+' in this plan';
+  if(n.error&&!down)l4='error: '+n.error;
+  if(l2)out+=T(tx,top+39,cut(l2,chars(tw)),{fill:down?RED:'#1d2330'});
+  if(l3)out+=T(tx,top+58,cut(l3,chars(tw)),{fill:'#344054'});
+  if(l4)out+=T(tx,top+77,cut(l4,chars(tw,11.5)),{fs:11.5,fill:'#475467'});
+  out+='</g>';}
+ // client node and the node of the station that runs the query
+ out+='<rect x="'+cX+'" y="'+cliY+'" width="'+cW+'" height="'+cliH+'" rx="8" fill="#fff" stroke="#475467" stroke-width="1.5"/>';
+ out+=T(cX+10,cliY+20,'query page app',{w:700,fs:14})+T(cX+10,cliY+38,'dash container · machine '+j.apps.machine)+T(cX+10,cliY+55,j.apps.host+':'+(new URL(j.apps.dash)).port,{fill:'#475467'})+T(cX+10,cliY+71,'your browser talks to it (HTTP)',{fill:'#475467'});
+ const rn=st[on],rdown=!rn.up,cLan=j.apps.machine!==rn.machine,ax=cX+40;
+ edges+='<path d="M'+ax+','+(cliY+cliH)+' V'+(runY-2)+'" stroke="'+(rdown?RED:'#475467')+'" stroke-width="2" fill="none" marker-end="url(#ar)"'+(cLan?' stroke-dasharray="7 4"':'')+'/>';
+ labels+=T(ax+10,cliY+cliH+19,'SQL ↓'+(cLan?'  (LAN hop '+j.apps.machine+' → '+rn.machine+', not delayed)':'  (same machine)'),{fs:11,fill:'#475467'})+T(ax+10,cliY+cliH+35,'↑ '+(j.ok?fmt(j.row_count)+' rows'+(j.ms!=null?' in '+j.ms.toFixed(1)+' ms':''):'error, no rows'),{fs:11,fill:j.ok?'#475467':RED,w:j.ok?400:700});
+ out+='<g class="click" data-st="'+on+'"><rect x="'+cX+'" y="'+runY+'" width="'+cW+'" height="'+runH+'" rx="9" fill="'+(rdown?'#fdecea':TINT[on])+'" stroke="'+(rdown?RED:col(on))+'" stroke-width="3"/>';
+ out+=T(cX+12,runY+22,'runs on '+on+(rdown?' — DOWN':''),{w:700,fs:16,fill:rdown?RED:col(on)})+T(cX+12,runY+41,'machine '+rn.machine+' · '+rn.address)+
+  T(cX+12,runY+60,on==='central'?'coordinator: all_<table> views':'its own local tables only',{fill:'#344054'})+T(cX+12,runY+78,on==='central'?'= UNION ALL over postgres_fdw':'(no postgres_fdw, no other station)',{fill:'#344054'})+
+  T(cX+12,runY+99,'Foreign Scan nodes: '+(j.summary?j.summary.foreign_scan_count:'?'),{fill:'#344054',w:700})+'</g>';
+ // edges: run node -> bus -> station
+ const x0=cX+cW;let k=0;
+ for(const s of Object.keys(pos)){const n=st[s];if(s==='reference')continue;const ys=pos[s].cy+10;const bx=busX+k*7;k++;
+  const path='M'+x0+','+(runCY-14+k*7)+' H'+bx+' V'+ys+' H'+(sX-4);
+  if(!n.touched&&n.up){
+   edges+='<path d="'+path+'" stroke="#d0d5dd" stroke-width="1.2" stroke-dasharray="3 5" fill="none"/>';
+   labels+=T(lblX,ys-6,'not read by this plan',{fs:11,fill:GREY});continue;}
+  const down=!n.up;const lan=n.lan_hop;const c=down?RED:col(s);
+  if(!n.touched){// down but not needed by the plan
+   edges+='<path d="'+path+'" stroke="'+RED+'" stroke-width="1.2" stroke-dasharray="3 5" fill="none" opacity=".6"/>';
+   labels+=T(lblX,ys-6,'down, but this plan does not need it',{fs:11,fill:RED});continue;}
+  const wid=Math.max(2,Math.min(9,2+Math.log10(1+(n.rows_read!=null?n.rows_read:n.rows_read_estimate||0))*1.4));
+  edges+='<g class="click" data-st="'+s+'"><path d="'+path+'" stroke="'+c+'" stroke-width="'+wid.toFixed(1)+'" fill="none" stroke-linejoin="round"'+(down?' stroke-dasharray="8 5"':(lan?' stroke-dasharray="16 5"':''))+'/></g>';
+  const L=[];
+  if(down)L.push(['✖ unreachable — the query fails',RED,700]);
+  else if(n.access==='local')L.push(['local scan: same database, no network','#1d2330',700]);
+  else L.push([(n.access==='mixed'?'local + ':'')+'Foreign Scan · '+(lan?'LAN hop '+rn.machine+' → '+n.machine:'same machine '+n.machine+', no LAN'),c,700]);
+  if(!down&&n.access!=='local'){
+   if(lan){const ds=j.delay.state;L.push([ds==='on'&&n.delayed?'delay ON: +'+j.delay.delay_ms+' ms per round trip':(on!=='central'?'delay: not on this path':'delay: '+ds),ds==='on'&&n.delayed?RED:'#475467',ds==='on'&&n.delayed?700:400]);}
+   if(n.round_trips!=null)L.push(['≈ '+n.round_trips+' round trips ('+(n.round_trips_basis.includes('ANALYZE')?'from ANALYZE rows':'planner estimate')+')'+(n.delayed?' ≈ +'+(n.round_trips*j.delay.delay_ms/1000).toFixed(2)+' s':''),n.delayed?RED:'#344054',n.delayed?600:400]);}
+  else if(!down&&n.rows_read!=null)L.push([fmt(n.rows_read)+' rows read','#344054',400]);
+  L.forEach((l,i)=>{labels+='<g class="click" data-st="'+s+'">'+T(lblX,ys-7-(L.length-1-i)*14,cut(l[0],chars(lblW,11)),{fs:11,fill:l[1],w:l[2],halo:1})+'</g>';});}
+ const defs='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475467"/></marker></defs>';
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('width',W);svg.setAttribute('height',H);
+ svg.innerHTML=defs+out+edges+labels;
+ svg.querySelectorAll('.click').forEach(g=>g.addEventListener('click',()=>detail(g.dataset.st)));
+ const d=j.delay;let top='<span class="badge '+(d.state==='on'?'b-bad':'b-mute')+'">delay '+d.delay_ms+' ms: '+esc(d.state.toUpperCase())+'</span><span class="meta">'+
+  Object.entries(d.probe||{}).map(([s,v])=>'FDW probe central→'+esc(s)+': '+(v.ms!=null?v.ms+' ms':esc(v.error||'n/a'))).join(' · ')+(d.error?esc(d.error):'')+' (measured; on if &gt; '+3*d.delay_ms+' ms)</span>';
+ const tch=j.summary?j.summary.stations_touched:[];
+ top+='<span class="meta">stations touched: <b>'+(tch.length?tch.map(s=>'<span class="chip" style="background:'+col(s)+'">'+esc(s)+'</span>').join(' '):'—')+'</b></span>';
+ $('#gtop').innerHTML=top;$('#detail').style.display='none';}
+function detail(s){const j=LAST;if(!j)return;const n=j.stations[s];let h='<b style="color:'+col(s)+'">'+esc(s)+'</b> · machine '+esc(n.machine)+' · '+esc(n.address)+' · '+(n.up?'up':'<b style="color:'+RED+'">DOWN</b>');
+ if(n.error)h+='<div class="err">'+esc(n.error)+'</div>';
+ if(!n.scans.length)h+='<div>no scan of this database in the plan.</div>';
+ n.scans.forEach((x,i)=>{h+='<div style="margin-top:6px"><b>'+(i+1)+'. '+esc(x.type)+'</b> '+esc(x.relation)+(x.rows!=null?' · rows '+fmt(x.rows):'')+(x.rows_fetched!=null&&x.rows_fetched!==x.rows?' · fetched '+fmt(x.rows_fetched):'')+(x.loops>1?' · loops '+x.loops:'')+' · planner estimate '+fmt(x.plan_rows)+
+  (x.remote_sql?'<pre>Remote SQL: '+esc(x.remote_sql)+'</pre>':'')+(x.filter_on_coordinator?'<div>filter applied on the coordinator (not pushed down): <code>'+esc(x.filter_on_coordinator)+'</code></div>':'')+'</div>';});
+ $('#detail').innerHTML=h;$('#detail').style.display='block';}
+
+// ------------------------------------------------------------------ plan tree
+function drawTree(j){
+ const st=j.stations;
+ $('#legend').innerHTML='<b>leaf colour = database it reads:</b>'+Object.keys(st).filter(s=>s!=='reference').map(s=>'<span><span class="sw" style="background:'+(st[s].up?col(s):RED)+'"></span>'+esc(s)+' → machine '+esc(st[s].machine)+' ('+esc(st[s].address)+')'+(st[s].up?'':' DOWN')+'</span>').join('')+
+  '<span><span class="sw" style="background:#fff;border:1px dashed #667085"></span>computed on '+esc(j.on)+' (no table)</span>';
+ if(!j.plan){$('#ptop').innerHTML='<span class="err">no plan: '+esc(j.plan_error||'')+'</span>';$('#tree').innerHTML='';return;}
+ const s=j.summary;
+ $('#ptop').innerHTML=esc(j.plan_kind)+' on '+esc(j.on)+' · <b>Foreign Scan nodes: '+s.foreign_scan_count+'</b> · local scans: '+s.local_scans.length+' · stations touched: '+esc(s.stations_touched.join(', ')||'—')+
+  (j.plan_ms?' · planning '+j.plan_ms.planning+' ms, execution '+j.plan_ms.execution+' ms':'')+(j.plan_note?' · <b>'+esc(j.plan_note)+'</b>':'')+' · click a leaf for its full Remote SQL';
+ $('#tree').innerHTML='<ul>'+node(j.plan,j)+'</ul>';
+ $('#tree').querySelectorAll('.pn.leaf').forEach(e=>e.addEventListener('click',()=>e.classList.toggle('open')));}
+function rowsTxt(n){if(n.rows!=null)return 'rows '+fmt(n.rows)+(n.loops>1?' ('+n.loops+' loops)':'')+(n.rows_fetched!=null&&n.rows_fetched!==n.rows?', fetched '+fmt(n.rows_fetched):'');return 'est. rows '+fmt(n.plan_rows);}
+function node(n,j){let h;
+ if(n.kind==='foreign'||n.kind==='local'){const s=n.station,dn=j.stations[s]&&!j.stations[s].up,c=dn?RED:col(s);
+  h='<div class="pn leaf" style="border-color:'+c+';background:'+(dn?'#fdecea':(TINT[s]||'#fff'))+'"><span class="chip" style="background:'+c+'">'+esc(s)+' · '+esc(stMachine(s))+(dn?' · DOWN':'')+'</span> <b>'+esc(n.type)+'</b> '+
+   esc(n.kind==='foreign'?n.schema?n.schema+'.'+n.relation:n.relation:n.relation)+(n.index?' <span class="d">using '+esc(n.index)+'</span>':'')+' <span class="r">'+rowsTxt(n)+'</span>'+
+   (n.kind==='local'?' <span class="d">local table of '+esc(s)+'</span>':'')+(n.detail.length?' <span class="d">'+esc(n.detail.join(' · '))+'</span>':'');
+  if(n.kind==='foreign')h+='<div class="d">'+(n.pushed_down_where?'WHERE pushed down to '+esc(s)+': <code>'+esc(n.pushed_down_where)+'</code>':'no WHERE pushed down: the whole table is fetched')+(n.filter_on_coordinator?' · filter on the coordinator: <code>'+esc(n.filter_on_coordinator)+'</code>':'')+'</div>';
+  if(n.remote_sql)h+='<div class="sql">Remote SQL: <span class="cut">'+esc(cut(n.remote_sql,150))+'</span><span class="full">'+esc(n.remote_sql)+'</span></div>';
+  h+='</div>';}
+ else if(n.kind==='compute')h='<div class="pn compute"><b>'+esc(n.type)+'</b> <span class="d">computed on '+esc(n.station)+(n.detail.length?' · '+esc(n.detail.join(' · ')):'')+'</span> <span class="r">'+rowsTxt(n)+'</span></div>';
+ else{const fsc=n.children.filter(c=>c.kind==='foreign').length;
+  h='<div class="pn"><b>'+esc(n.type)+'</b>'+(n.type.startsWith('Append')||n.type.startsWith('Merge Append')?' <span class="d">'+(fsc?'UNION ALL of the all_* view: one branch per station':'')+'</span>':'')+(n.detail.length?' <span class="d">'+esc(cut(n.detail.join(' · '),160))+'</span>':'')+' <span class="r">'+rowsTxt(n)+'</span></div>';}
+ return '<li>'+h+(n.children.length?'<ul>'+n.children.map(c=>node(c,j)).join('')+'</ul>':'')+'</li>';}
+let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(LAST&&LAST.stations)drawGraph(LAST);},150);});
+init();
+</script></body></html>
