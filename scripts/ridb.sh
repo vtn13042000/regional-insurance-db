@@ -63,7 +63,10 @@ quote_args() {
   echo "$out"
 }
 
-# ssh_to MACHINE [remote command...]  -  THE ONLY PLACE THAT RUNS ssh (stdin passes through).
+# ssh_to MACHINE [remote command...]  -  THE ONLY PLACE THAT RUNS ssh. Piped or redirected
+# stdin passes through (sync, preflight, `ridb.sh on M cmd < file`). A terminal on stdin is
+# NOT passed: ssh would drain lines typed or pasted ahead for the next command, and without
+# a remote tty nothing here reads the keyboard.
 # All options come from `config.py ssh-argv`: BatchMode, connect timeout, keepalive,
 # identity_file (+ IdentitiesOnly=yes) and ssh_port from deploy.toml, and -F /dev/null when
 # RIDB_SSH_NO_CONFIG=1. If identity_file is set but missing on this device (e.g. a remote
@@ -76,7 +79,7 @@ ssh_to() {
   while IFS= read -r line; do a[${#a[@]}]=$line; done <<SSHARGV
 $opts
 SSHARGV
-  ssh "${a[@]}" "$@"
+  if [ -t 0 ]; then ssh "${a[@]}" "$@" </dev/null; else ssh "${a[@]}" "$@"; fi
 }
 
 # run a command line in MACHINE's checkout over SSH; the remote side always uses its own
@@ -124,11 +127,24 @@ psql_lan() {
 
 station_addr() { cfg station-addr "$1"; }
 
+# With -c or -f the SQL is in the arguments, so stdin is not needed: it is closed, so that the
+# docker client does not drain lines pasted ahead in a terminal. Without them psql reads stdin
+# (a pipe, a here-document, or typed lines). `-f -` means stdin and keeps it.
 cmd_sql() {
   [ $# -ge 1 ] || die "usage: ridb.sh sql STATION [psql args]"
-  local s=$1; shift
+  local s=$1 a prev="" in_args=0; shift
+  for a in "$@"; do
+    case "$a" in
+      -c|--command|--command=*|-c?*|-[!-]*c) in_args=1 ;;      # also clusters such as -tAc
+      -f|--file) ;;
+      --file=-) ;;
+      --file=*|-f?*) in_args=1 ;;
+      *) case "$prev" in -f|--file) [ "$a" = - ] || in_args=1 ;; esac ;;
+    esac
+    prev=$a
+  done
   addr=$(station_addr "$s") || exit 2; set -- $addr "$@"
-  psql_lan "$@"
+  if [ $in_args = 1 ]; then psql_lan "$@" </dev/null; else psql_lan "$@"; fi
 }
 
 # Wait until host:port answers a real SELECT 1 (one container, looping inside).
@@ -592,6 +608,12 @@ cmd_preflight() {
 main() {
   local cmd=${1:-help}
   [ $# -gt 0 ] && shift
+  # These commands never read input. Their docker and ssh children would still drain the
+  # terminal (lines pasted ahead for the next command), so stdin is closed for them.
+  # sql, tools, compose, on, on-central keep stdin: they may be fed SQL or a script.
+  case "$cmd" in
+    up|down|reset|stop|start|wait|ps|ping|probe|delay|bench|app|sync|preflight|self) exec </dev/null ;;
+  esac
   case "$cmd" in
     up)         cmd_up "${1:-}" ;;
     down)       cmd_down "${1:-}" ;;

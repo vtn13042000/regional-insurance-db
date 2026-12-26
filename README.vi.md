@@ -18,7 +18,8 @@ thống từ các machine sạch: nó generate và load dữ liệu, link coordi
 cả hai UI.
 
 Thiết kế và lý do nằm trong [docs/DESIGN_AND_PLAN.vi.md](docs/DESIGN_AND_PLAN.vi.md)
-([English](docs/DESIGN_AND_PLAN.md)). Các bước demo nằm trong [docs/RUNBOOK.md](docs/RUNBOOK.md),
+([English](docs/DESIGN_AND_PLAN.md)). Các bước demo nằm trong [docs/RUNBOOK.md](docs/RUNBOOK.md)
+(note ngắn gồm lệnh terminal và raw SQL: [docs/DEMO_NOTE.vi.md](docs/DEMO_NOTE.vi.md), [English](docs/DEMO_NOTE.md)),
 cách một database trở thành ba station và cách các station reach lẫn nhau nằm trong
 [docs/DECENTRALIZATION.md](docs/DECENTRALIZATION.md) (English), và các số liệu N1–N5 đã đo được giải thích trong [docs/RESULTS_NOTES.md](docs/RESULTS_NOTES.md).
 
@@ -164,6 +165,28 @@ chạy).
 | OpenSSH client và đăng nhập bằng key tới mọi machine khác | Preflight, sync và forward lệnh. Mọi lệnh gọi đều dùng `BatchMode=yes`, nên không bao giờ hỏi password; thiếu key thì fail kèm thông báo |
 | Một bản clone của repository này | `build.sh` copy nó sang các machine khác |
 | Một trình duyệt web | Entry UI và dashboard |
+
+**Tùy chọn: conda environment cho control device.** `bash scripts/setup_conda_env.sh [env-name]`
+(tên mặc định `ridb`) tạo environment từ `environment.yml`. Nếu đã có environment cùng tên thì nó
+được update, không tạo lại: python thành 3.10 và thêm `make`, các package khác được giữ nguyên
+(truyền tên khác nếu không muốn đụng tới environment của bạn).
+
+| | |
+|---|---|
+| Trong environment (conda-forge) | `python` 3.10 và `make`: tất cả những gì các lệnh phía host dùng mà conda cung cấp được |
+| Không nằm trong đó, chỉ được check | Docker, Docker Compose, `ssh`, `tar`, `bash`: script in một bảng, found hoặc missing kèm version, và cần cài gì |
+| Cần có | conda, mamba hoặc micromamba đã cài sẵn (nếu không tìm thấy, script in lệnh cài Miniforge; bản thân nó không cài gì, không dùng sudo). Không cần `conda init`. `RIDB_CONDA=/path/to/conda` để chọn chương trình |
+| Self-check trong environment | version của python, `ridb/config.py` với `config/deploy.k2.example.toml`, `make -n all`, `tests/config/run.sh` |
+| Exit status | 0 khi environment sẵn sàng; 1 khi không tìm thấy conda hoặc environment fail; thiếu Docker hay `ssh` chỉ là warning |
+| Sau đó | `conda activate ridb`, rồi `./build.sh deploy.toml` (script in sẵn các dòng này, và dòng cần chạy trước trong shell chưa `conda init`) |
+
+Environment này chỉ để tiện: `python3` ≥ 3.8 và `make` của hệ thống làm được cùng việc. Đã test
+trong container trên Linux x86_64 với Miniforge (conda 26.9), Miniconda (conda 26.7) và micromamba
+2.10: lần chạy đầu, lần chạy thứ hai, đường dẫn có dấu cách, checkout read-only, và dưới bash 3.2
+với một chương trình thế chỗ conda. macOS arm64: mới chỉ check phần solve package (dry run); script
+chưa chạy trên máy Mac. Control device không phải một trong các machine thì theo code không cần
+Docker (mọi lệnh Docker được forward qua SSH), nhưng cách bố trí này chưa chạy;
+`scripts/ridb.sh sql` luôn cần Docker trên device.
 
 **Bước SSH làm một lần.** SSH ở batch mode fail ở lần kết nối đầu tiên từ một device, vì host key
 của máy đích chưa có trong `~/.ssh/known_hosts`. Hãy đăng nhập bằng tay một lần, ví dụ
@@ -468,13 +491,14 @@ Exit code: 0 khi thành công; 2 khi tham số sai hoặc config lỗi; khác 0 
 | Lệnh | Mục đích |
 |---|---|
 | `scripts/ridb.sh help` | Liệt kê mọi lệnh helper |
-| `scripts/ridb.sh sql <station> [psql args]` | `psql` tới địa chỉ LAN của một station, ví dụ `scripts/ridb.sh sql north -c "SELECT count(*) FROM claim"` |
+| `scripts/ridb.sh sql <station> [psql args]` | `psql` tới địa chỉ LAN của một station, ví dụ `scripts/ridb.sh sql north -c "SELECT count(*) FROM claim"`. Không có `-c`/`-f` thì nó đọc SQL từ stdin (pipe, here-document hoặc gõ tay); có thì nó không đụng tới stdin, nên các dòng paste phía sau trong terminal không bị mất |
 | `scripts/ridb.sh tools <cmd…>` | Chạy một lệnh trong tools container trên machine này |
 | `scripts/ridb.sh on <machine> <cmd…>`, `on-central <cmd…>` | Chạy một lệnh trong checkout của một machine, tại chỗ hoặc qua SSH |
 | `scripts/ridb.sh preflight <machine>` | Chỉ chạy phần preflight |
 | `python3 scripts/demo.py d7\|d8\|kinds\|rollback\|refdown` | Script demo chạy qua HTTP API của entry UI, có bấm giờ theo dashboard (mục 12). Python ≥ 3.8, thư viện chuẩn |
 | `scripts/outage_test.sh [north\|south]` | Trên machine của central: một session mở sẵn query qua FDW, stop station (query fail), start lại (query chạy lại được mà không cần link lại) |
 | `bash tests/t2_negative.sh` | Trên machine của central: các câu lệnh mà station phải từ chối, các thay đổi trái phép mà `make check` phải phát hiện; kết thúc bằng `NEGATIVE TESTS PASSED` |
+| `bash scripts/setup_conda_env.sh [env-name]` | Tạo hoặc update conda environment của control device (python 3.10 + make), self-check, liệt kê các yêu cầu hệ thống (mục 3) |
 | `bash tests/config/run.sh [python]` | Resolve mọi config trong `tests/config/`: mong đợi `exit=2` cho 19 file `bad_*` và `exit=0` cho 9 file `ok_*`. Bản thân script luôn exit 0 |
 
 ---
@@ -856,7 +880,8 @@ bảng N3, dự đoán 30 % của N4, dung lượng N5). Trang không bao giờ 
 
 ## 12. Bản đồ demo D1–D8
 
-Các lệnh đầy đủ kèm output mong đợi: [docs/RUNBOOK.md](docs/RUNBOOK.md). Mọi lệnh chạy trên control
+Các lệnh đầy đủ kèm output mong đợi: [docs/RUNBOOK.md](docs/RUNBOOK.md). Note ngắn gồm lệnh terminal
+và raw SQL của Q1–Q5: [docs/DEMO_NOTE.vi.md](docs/DEMO_NOTE.vi.md). Mọi lệnh chạy trên control
 device (machine A). Một lượt chạy thử có bấm giờ toàn bộ lệnh D1–D8 mất 102,5 s thời gian chạy lệnh.
 
 | Demo | Lệnh |
@@ -883,6 +908,7 @@ chạy được.
 ├── build.sh                         one-command build from a config (section 6.1)
 ├── Makefile                         make targets (section 6.2)
 ├── deploy.toml                      the group's test config (k = 2); replace with yours
+├── environment.yml                  conda environment of the control device: python 3.10 + make (section 3)
 ├── config/
 │   ├── deploy.k2.example.toml       example config, two machines
 │   └── deploy.k3.example.toml       example config, three machines
@@ -929,6 +955,7 @@ chạy được.
 │   ├── ridb.sh                      host dispatcher: local or SSH, compose, delay, sync, preflight
 │   ├── preflight.sh                 per-machine checks; runs locally or over SSH
 │   ├── demo.py                      D7/D8 demo driver over the entry UI API
+│   ├── setup_conda_env.sh           creates/updates that conda environment, self-check, prerequisites table
 │   ├── theme_check.py               WCAG contrast of every theme in ridb/shell.py (run after adding a theme)
 │   └── outage_test.sh               stop/start test on one open FDW session
 ├── tests/
@@ -940,6 +967,7 @@ chạy được.
 ├── docs/
 │   ├── DESIGN_AND_PLAN.md, .vi.md   design and implementation plan
 │   ├── RUNBOOK.md                   D1–D8 commands, expected output, recovery
+│   ├── DEMO_NOTE.md, .vi.md         short demo note: terminal commands for D1–D8 and the raw SQL of Q1–Q5
 │   └── RESULTS_NOTES.md             N1–N5 explained from results/
 ├── results/                         make bench output (committed): results.csv, metrics.json,
 │                                    q3_params.json, delay-probe-*.txt, explain/

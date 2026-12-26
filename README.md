@@ -19,7 +19,8 @@ coordinator, verifies everything and starts both UIs.
 
 The design and its reasons are in [docs/DESIGN_AND_PLAN.md](docs/DESIGN_AND_PLAN.md)
 ([Tiếng Việt](docs/DESIGN_AND_PLAN.vi.md)). The demo steps are in
-[docs/RUNBOOK.md](docs/RUNBOOK.md), how one database becomes three stations and how they reach
+[docs/RUNBOOK.md](docs/RUNBOOK.md) (short terminal note with the raw SQL:
+[docs/DEMO_NOTE.md](docs/DEMO_NOTE.md), [Tiếng Việt](docs/DEMO_NOTE.vi.md)), how one database becomes three stations and how they reach
 each other is in [docs/DECENTRALIZATION.md](docs/DECENTRALIZATION.md), and the measured figures N1–N5 are explained in
 [docs/RESULTS_NOTES.md](docs/RESULTS_NOTES.md).
 
@@ -164,6 +165,28 @@ exists, but it was not run).
 | OpenSSH client and key login to every other machine | Preflight, sync and forwarded commands. Every call uses `BatchMode=yes`, so there is never a password prompt; a missing key fails with a message |
 | A clone of this repository | `build.sh` copies it to the other machines |
 | A web browser | Entry UI and dashboard |
+
+**Optional: a conda environment for the control device.** `bash scripts/setup_conda_env.sh [env-name]`
+(default name `ridb`) creates the environment from `environment.yml`. An existing environment of that
+name is updated, not rebuilt: python is set to 3.10 and `make` is added, its other packages are kept
+(pass another name to leave an environment of yours alone).
+
+| | |
+|---|---|
+| In the environment (conda-forge) | `python` 3.10 and `make`: all that the host-side commands use and conda can provide |
+| Not in it, only checked | Docker, Docker Compose, `ssh`, `tar`, `bash`: the script prints a table, found or missing with the version, and what to install |
+| Needs | conda, mamba or micromamba already installed (when none is found it prints the Miniforge install commands; it installs nothing itself, no sudo). `conda init` is not needed. `RIDB_CONDA=/path/to/conda` chooses the program |
+| Self-check in the environment | python version, `ridb/config.py` on `config/deploy.k2.example.toml`, `make -n all`, `tests/config/run.sh` |
+| Exit status | 0 when the environment is ready; 1 when no conda was found or the environment failed; missing Docker or `ssh` is a warning only |
+| Afterwards | `conda activate ridb`, then `./build.sh deploy.toml` (the script prints these lines, and the line to run first in a shell without `conda init`) |
+
+The environment is a convenience: a system `python3` ≥ 3.8 and `make` do the same job. Tested in
+containers on Linux x86_64 with Miniforge (conda 26.9), Miniconda (conda 26.7) and micromamba 2.10:
+first run, second run, a path with a space, a read-only checkout, and under bash 3.2 with a stand-in
+for conda. macOS arm64: only the package solve was checked (dry run); the script was not run on a Mac.
+A control device that is not one of the machines needs no Docker by the code (every Docker command
+is forwarded over SSH), but that layout was not run; `scripts/ridb.sh sql` always needs Docker on
+the device.
 
 **One-time SSH step.** Batch-mode SSH fails on the first connection from a device, because the
 remote host key is not yet in `~/.ssh/known_hosts`. Log in once by hand, for example
@@ -469,13 +492,14 @@ first failing step stops the build).
 | Command | Purpose |
 |---|---|
 | `scripts/ridb.sh help` | List every helper command |
-| `scripts/ridb.sh sql <station> [psql args]` | `psql` to a station's LAN address, e.g. `scripts/ridb.sh sql north -c "SELECT count(*) FROM claim"` |
+| `scripts/ridb.sh sql <station> [psql args]` | `psql` to a station's LAN address, e.g. `scripts/ridb.sh sql north -c "SELECT count(*) FROM claim"`. Without `-c`/`-f` it reads SQL from stdin (a pipe, a here-document or typed lines); with them it does not touch stdin, so lines pasted after it in a terminal are not lost |
 | `scripts/ridb.sh tools <cmd…>` | Run a command in the tools container on this machine |
 | `scripts/ridb.sh on <machine> <cmd…>`, `on-central <cmd…>` | Run a command in a machine's checkout, here or over SSH |
 | `scripts/ridb.sh preflight <machine>` | Only the preflight checks |
 | `python3 scripts/demo.py d7\|d8\|kinds\|rollback\|refdown` | Demo driver over the entry UI's HTTP API, timed against the dashboard (section 12). Python ≥ 3.8, standard library |
 | `scripts/outage_test.sh [north\|south]` | On central's machine: one open session queries through FDW, the station is stopped (query fails), started (query works again without relinking) |
 | `bash tests/t2_negative.sh` | On central's machine: statements the stations must reject, tampering `make check` must detect; ends with `NEGATIVE TESTS PASSED` |
+| `bash scripts/setup_conda_env.sh [env-name]` | Create or update the control device's conda environment (python 3.10 + make), self-check it, list the system prerequisites (section 3) |
 | `bash tests/config/run.sh [python]` | Resolve every config in `tests/config/`: expect `exit=2` for the 19 `bad_*` and `exit=0` for the 9 `ok_*`. The script itself always exits 0 |
 
 ---
@@ -862,7 +886,8 @@ the assignment's wording, the numbers and their source, labelled either "live, r
 
 ## 12. Demo map D1–D8
 
-Full commands with expected output: [docs/RUNBOOK.md](docs/RUNBOOK.md). All commands run on the
+Full commands with expected output: [docs/RUNBOOK.md](docs/RUNBOOK.md). Short note with the terminal
+commands and the raw SQL of Q1–Q5: [docs/DEMO_NOTE.md](docs/DEMO_NOTE.md). All commands run on the
 control device (machine A). A timed walk of all D1–D8 commands took 102.5 s of command time.
 
 | Demo | Commands |
@@ -889,6 +914,7 @@ keeps working.
 ├── build.sh                         one-command build from a config (section 6.1)
 ├── Makefile                         make targets (section 6.2)
 ├── deploy.toml                      the group's test config (k = 2); replace with yours
+├── environment.yml                  conda environment of the control device: python 3.10 + make (section 3)
 ├── config/
 │   ├── deploy.k2.example.toml       example config, two machines
 │   └── deploy.k3.example.toml       example config, three machines
@@ -935,6 +961,7 @@ keeps working.
 │   ├── ridb.sh                      host dispatcher: local or SSH, compose, delay, sync, preflight
 │   ├── preflight.sh                 per-machine checks; runs locally or over SSH
 │   ├── demo.py                      D7/D8 demo driver over the entry UI API
+│   ├── setup_conda_env.sh           creates/updates that conda environment, self-check, prerequisites table
 │   ├── theme_check.py               WCAG contrast of every theme in ridb/shell.py (run after adding a theme)
 │   └── outage_test.sh               stop/start test on one open FDW session
 ├── tests/
@@ -946,6 +973,7 @@ keeps working.
 ├── docs/
 │   ├── DESIGN_AND_PLAN.md, .vi.md   design and implementation plan
 │   ├── RUNBOOK.md                   D1–D8 commands, expected output, recovery
+│   ├── DEMO_NOTE.md, .vi.md         short demo note: terminal commands for D1–D8 and the raw SQL of Q1–Q5
 │   └── RESULTS_NOTES.md             N1–N5 explained from results/
 ├── results/                         make bench output (committed): results.csv, metrics.json,
 │                                    q3_params.json, delay-probe-*.txt, explain/

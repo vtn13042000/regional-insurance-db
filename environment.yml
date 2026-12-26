@@ -1,0 +1,18 @@
+# Conda environment for the CONTROL DEVICE (the computer where you type ./build.sh and make).
+# Create or update it with:  bash scripts/setup_conda_env.sh [env-name]
+#
+# It holds only what the host-side commands use and conda can provide:
+#   python  ridb/config.py, scripts/demo.py and the small helpers in scripts/ridb.sh use the
+#           standard library only. 3.10 is the version on the tested machine A (3.8 on machine B
+#           is also tested; any python3 >= 3.8 works).
+#   make    every project command is a make target.
+# Not here, because conda cannot provide it or the system already has it: Docker and Docker
+# Compose (system software, on every machine that hosts a station), the OpenSSH client, tar, bash.
+# Everything else (PostgreSQL, psycopg, flask, the generator's Python) runs in containers.
+name: ridb
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.10
+  - make

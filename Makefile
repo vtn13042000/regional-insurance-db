@@ -43,6 +43,8 @@ NOT_IMPLEMENTED :=
 
 # data/load/link/check run in the python 3.12 tools container on central's machine
 # (forwarded over SSH from elsewhere). SIZE defaults to [project] size in $(DEPLOY).
+# These recipes end with </dev/null: none of them reads input, and the container client would
+# otherwise drain lines typed or pasted ahead in the terminal for the next command.
 TOOLS_CENTRAL := $(RIDB) on-central scripts/ridb.sh tools python -m
 SIZE_ARG = $(if $(SIZE),--size $(SIZE))
 GROUP ?=
@@ -93,25 +95,25 @@ sync:
 	@$(RIDB) sync $(MACHINE)
 
 data:
-	@$(TOOLS_CENTRAL) ridb.data $(SIZE_ARG)
+	@$(TOOLS_CENTRAL) ridb.data $(SIZE_ARG) </dev/null
 
 load:
-	@$(TOOLS_CENTRAL) ridb.load $(SIZE_ARG)
+	@$(TOOLS_CENTRAL) ridb.load $(SIZE_ARG) </dev/null
 
 loaded:
-	@$(TOOLS_CENTRAL) ridb.loaded $(SIZE_ARG)
+	@$(TOOLS_CENTRAL) ridb.loaded $(SIZE_ARG) </dev/null
 
 link:
-	@$(TOOLS_CENTRAL) ridb.link
+	@$(TOOLS_CENTRAL) ridb.link </dev/null
 
 check:
-	@$(TOOLS_CENTRAL) ridb.check $(if $(GROUP),--group "$(GROUP)")
+	@$(TOOLS_CENTRAL) ridb.check $(if $(GROUP),--group "$(GROUP)") </dev/null
 
 # make query Q=1..5|4,5|all [ON=station] [OFFICE=id MONTH=YYYY-MM] [EXPLAIN=1] [ANALYZE=1] [SQL=1]
 query:
 	@test -n "$(Q)" || { echo "usage: make query Q=1..5|4,5|all [ON=station] [OFFICE=id MONTH=YYYY-MM] [EXPLAIN=1] [ANALYZE=1] [SQL=1]"; exit 2; }
 	@$(TOOLS_CENTRAL) ridb.query "$(Q)" $(if $(ON),--on "$(ON)") $(if $(OFFICE),--office "$(OFFICE)") \
-	  $(if $(MONTH),--month "$(MONTH)") $(if $(EXPLAIN),--explain) $(if $(ANALYZE),--analyze) $(if $(SQL),--sql)
+	  $(if $(MONTH),--month "$(MONTH)") $(if $(EXPLAIN),--explain) $(if $(ANALYZE),--analyze) $(if $(SQL),--sql) </dev/null
 
 bench:
 	@$(RIDB) bench

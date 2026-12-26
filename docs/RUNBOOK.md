@@ -5,6 +5,9 @@ machine) from the repository root, unless stated otherwise. `<A>` is machine A's
 `deploy.toml` (`make describe` prints it). Expected output is abridged; numbers are from the
 `lab` dataset on the k = 2 test pair.
 
+Short note with only the terminal commands and the raw SQL of Q1–Q5: [DEMO_NOTE.md](DEMO_NOTE.md)
+([Tiếng Việt](DEMO_NOTE.vi.md)).
+
 ## Before the session (not timed)
 
 | Step | Command | Expected |

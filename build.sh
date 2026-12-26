@@ -22,6 +22,7 @@
 # so the data is generated and loaded again.
 # bash >= 3.2.
 set -eu
+exec </dev/null     # the build asks nothing; do not let docker/ssh drain a terminal's typed-ahead lines
 
 usage() { sed -n '2p' "$0" | sed 's/^# //'; exit 2; }
 
