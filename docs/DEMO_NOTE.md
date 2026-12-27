@@ -1,6 +1,21 @@
 # Demo note: D1–D8
 
-Run every command from the repo root (the folder with `.git`, `build.sh`, `Makefile`). Nothing is needed before D1.
+Run every command from the repo root (the folder with `.git`, `build.sh`, `Makefile`).
+
+## D0 Connection check (before the build)
+```sh
+make describe DEPLOY=deploy.toml
+DEPLOY=deploy.toml scripts/ridb.sh preflight A
+DEPLOY=deploy.toml scripts/ridb.sh preflight B
+```
+- Optional: `make all` runs the same preflight as its stage 2. Run it first to show both machines answer.
+- → `make describe`: `k = 2 machines`, one line per machine with its address, stations and ports, then the SSH
+  login and key for machine B. It only reads `deploy.toml`.
+- → `preflight A` (this machine): `ok` lines for docker, Compose, make, Python and each port.
+- → `preflight B`: the same lines, obtained over SSH. If they print, SSH to machine B works with the login and key
+  from `deploy.toml`.
+- Ports: `ok    port … free` before the build; `ok    port … in use by this project` when the system is already up.
+- Works with nothing running. It starts nothing and changes nothing.
 
 ## D1 Build on two machines
 ```sh

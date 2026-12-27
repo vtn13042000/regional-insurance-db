@@ -1,6 +1,21 @@
 # Demo note: D1–D8
 
-Chạy mọi lệnh từ repo root (thư mục có `.git`, `build.sh`, `Makefile`). Không cần chạy gì trước D1.
+Chạy mọi lệnh từ repo root (thư mục có `.git`, `build.sh`, `Makefile`).
+
+## D0 Check kết nối (trước khi build)
+```sh
+make describe DEPLOY=deploy.toml
+DEPLOY=deploy.toml scripts/ridb.sh preflight A
+DEPLOY=deploy.toml scripts/ridb.sh preflight B
+```
+- Không bắt buộc: `make all` tự chạy đúng preflight này ở stage 2. Chạy trước để cho thấy cả hai machine đều trả lời.
+- → `make describe`: `k = 2 machines`, mỗi machine một dòng gồm địa chỉ, các station và port, rồi SSH login và key
+  của machine B. Lệnh này chỉ đọc `deploy.toml`.
+- → `preflight A` (machine này): các dòng `ok` cho docker, Compose, make, Python và từng port.
+- → `preflight B`: cũng các dòng đó, lấy qua SSH. Nếu chúng in ra thì SSH tới machine B chạy được với login và key
+  trong `deploy.toml`.
+- Port: `ok    port … free` trước khi build; `ok    port … in use by this project` khi hệ thống đã chạy sẵn.
+- Chạy được khi chưa có gì đang chạy. Nó không start và không thay đổi gì.
 
 ## D1 Build trên hai machine
 ```sh
